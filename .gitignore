@@ -21,6 +21,7 @@ cmake-build-*/
 firmware/build/
 firmware/build-*/
 firmware/sdkconfig
+firmware/sender/sdkconfig
 firmware/sdkconfig.old
 firmware/managed_components/
 firmware/dependencies.lock.bak
