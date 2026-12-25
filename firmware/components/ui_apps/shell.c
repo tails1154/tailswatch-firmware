@@ -12,6 +12,7 @@
 #include "weather_apps.h"
 #include "update_apps.h"
 #include "ai_apps.h"
+#include "homebrew_apps.h"
 #include "svc_wifi.h"
 #include "shell_priv.h"
 #if S3W_EDITION_PRO
@@ -40,6 +41,7 @@ static const shell_app_t SYSTEM_APPS[] = {
     {"weather", "Weather", "\xEF\x86\x85" /* sun */, 0x40C8E0, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"system_update", "System update", LV_SYMBOL_REFRESH, 0x3D8BFF, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"assistant", "Assistant", LV_SYMBOL_AUDIO, 0xBF5AF2, SHELL_APP_SYSTEM, NULL, NULL, NULL},
+    {"homebrew_sender", "Homebrew Sender", LV_SYMBOL_SD_CARD, 0x30D158, SHELL_APP_SYSTEM, NULL, NULL, NULL},
 #if S3W_EDITION_PRO
     {"heart_rate", "Heart rate", LV_SYMBOL_PLUS, UI_COLOR_DANGER, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"media", "Media", LV_SYMBOL_AUDIO, 0xBF5AF2, SHELL_APP_SYSTEM, NULL, NULL, NULL},
@@ -148,6 +150,7 @@ void shell_init(void)
     weather_apps_init();  // Weather app and weather data model (P6-02)
     update_apps_init();   // HTTPS system updater
     ai_apps_init();       // 1154codex assistant and microphone dictation
+    homebrew_apps_init(); // SD-card .nds sender with a dedicated radio partition
 #if S3W_EDITION_PRO
     find_apps_init();     // Find phone (P4-08)
     flashlight_apps_init(); // Flashlight (P8-15)

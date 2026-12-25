@@ -17,5 +17,5 @@ endif()
 idf_component_register(SRCS ${S3W_SHELL_SRCS}
                        INCLUDE_DIRS "include"
                        PRIV_INCLUDE_DIRS "."
-                       REQUIRES lvgl ui_framework svc_alarm svc_power svc_notify svc_media svc_weather svc_calendar svc_call svc_ha svc_memo svc_wifi svc_settings sys_core drv_audio esp_http_client json
-                       PRIV_REQUIRES watchfaces svc_time svc_activity mbedtls)
+                       REQUIRES lvgl ui_framework svc_alarm svc_power svc_notify svc_media svc_weather svc_calendar svc_call svc_ha svc_memo svc_wifi svc_settings sys_core drv_audio esp_http_client json bsp_s3w
+                       PRIV_REQUIRES watchfaces svc_time svc_activity mbedtls app_update nvs_flash)
