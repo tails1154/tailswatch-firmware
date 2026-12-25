@@ -16,10 +16,14 @@ set(S3W_SHELL_SRCS
     ${CMAKE_CURRENT_LIST_DIR}/clock_world.c
     ${CMAKE_CURRENT_LIST_DIR}/battery_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/battery_screens.c
+    ${CMAKE_CURRENT_LIST_DIR}/activity_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/settings_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/settings_tree.c
     ${CMAKE_CURRENT_LIST_DIR}/phone_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/connect_apps.c
+    ${CMAKE_CURRENT_LIST_DIR}/weather_apps.c
+    ${CMAKE_CURRENT_LIST_DIR}/update_apps.c
+    ${CMAKE_CURRENT_LIST_DIR}/ai_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/stopwatch.c
     ${CMAKE_CURRENT_LIST_DIR}/world_clock.c)
 
@@ -28,7 +32,6 @@ set(S3W_SHELL_PRO_SRCS
     ${CMAKE_CURRENT_LIST_DIR}/find_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/flashlight_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/media_apps.c
-    ${CMAKE_CURRENT_LIST_DIR}/weather_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/calendar_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/call_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/ha_apps.c

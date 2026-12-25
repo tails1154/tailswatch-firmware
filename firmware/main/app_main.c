@@ -45,9 +45,12 @@
 #include "ui_screens.h"
 #include "ui_theme.h"
 #include "watch_only.h"
+#include "svc_weather.h"
 #include "wf_engine.h"
 #include "wf_shift.h"
 #include "s3w_edition.h"
+#include "svc_wifi.h"
+#include "svc_notify.h"
 #if S3W_EDITION_PRO
 #include "app_runtime.h"
 #include "apps_link.h"
@@ -69,11 +72,7 @@
 #include "svc_license.h"
 #include "svc_media.h"
 #include "svc_memo.h"
-#include "svc_notify.h"
 #include "svc_screenshot.h"
-#include "svc_weather.h"
-#include "svc_wifi.h"
-#include "weather_ui.h"
 #endif
 
 static const char *TAG = "app_main";
@@ -288,6 +287,9 @@ static void on_input_action(void *ctx, esp_event_base_t base, int32_t id, const 
 #if S3W_EDITION_PRO
         flashlight_apps_open(); // the default shortcut (docs/03 F3); BOOT short then closes it
 #endif
+        break;
+    case SVC_INPUT_ACTION_AI:
+        ui_nav_push_id("assistant", NULL);
         break;
     case SVC_INPUT_ACTION_SOS:
         ui_toast_show("SOS", 2000);
@@ -519,7 +521,6 @@ static void on_ble(void *ctx, esp_event_base_t base, int32_t id, const void *dat
     }
 }
 
-#if S3W_EDITION_PRO
 // Wi-Fi's internal RAM (svc_wifi, worker task): the driver only fits with one LVGL draw buffer
 // (32 KB) given up while the radio is on; redraws are slower then (docs/02 §6).
 static void wifi_ram_hook(bool radio_on)
@@ -537,7 +538,6 @@ static void wifi_ram_hook(bool radio_on)
         heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
     }
 }
-#endif
 
 // Quick settings backend (shell.h).
 static void qs_read(shell_qs_state_t *st, void *ctx)
@@ -877,10 +877,8 @@ void app_main(void)
     boot_step("time", svc_time_start());
 
     // 5. Display + touch + LVGL, boot logo.
-#if S3W_EDITION_PRO
     // Before the display's buffers: the Wi-Fi driver's one-time objects go to low RAM (svc_wifi.h).
     boot_step("wifi prewarm", svc_wifi_prewarm());
-#endif
     boot_step("display", display_start());
     boot_step("touch", bsp_touch_start());
     if (bsp_touch_handle() && s3w_lvgl_port_display()) {
@@ -929,22 +927,16 @@ void app_main(void)
     // Session start (P4-06): TimeSync from the phone, DeviceStatus back (and on battery changes).
     boot_step("time sync", link_time_register());
     boot_step("status", link_status_register());
-#if S3W_EDITION_PRO // phone services, Wi-Fi, memos, screenshots: Pro only (docs/10 §3)
-    // Notifications from the phone (P4-07): store, alerts, icons, actions.
-    boot_step("notify", svc_notify_start());
+    boot_step("weather", svc_weather_start());
+#if S3W_EDITION_PRO // phone services, memos, screenshots: Pro only (docs/10 §3)
     // Find phone / find watch (P4-08).
     boot_step("find", svc_find_start());
     // Media control (P6-01).
     boot_step("media", svc_media_start());
-    // Weather from the phone (P6-02).
-    boot_step("weather", svc_weather_start());
     // Calendar agenda from the phone (P6-03).
     boot_step("calendar", svc_calendar_start());
     // Call alerts and control (P6-04).
     boot_step("call", svc_call_start());
-    // Wi-Fi (P9-01): saved networks, provisioning from the phone, SNTP; radio only when switched on.
-    svc_wifi_set_ram_hook(wifi_ram_hook);
-    boot_step("wifi", svc_wifi_start());
     // Home Assistant tiles (P9-05): configuration from the phone; calls over Wi-Fi or the phone.
     boot_step("ha", svc_ha_start());
     // Voice memos (P7-01): record / play / delete, upload to the phone (after storage, sounds and link).
@@ -952,6 +944,10 @@ void app_main(void)
     // Screenshot to the phone on request (P8-19).
     boot_step("screenshot", svc_screenshot_start());
 #endif
+    // Wi-Fi is available in the Community build for companion provisioning and RTC sync.
+    // The larger phone-service bundle above remains Pro-only.
+    svc_wifi_set_ram_hook(wifi_ram_hook);
+    boot_step("wifi", svc_wifi_start());
 
     // Diagnostics console (USB-Serial-JTAG).
     ESP_ERROR_CHECK(svc_diag_console_start());
@@ -1017,8 +1013,6 @@ void app_main(void)
         find_ui_start();
         // Media app and tile over svc_media (P6-01).
         media_ui_start();
-        // Weather app, and the weather on faces and the tile, over svc_weather (P6-02).
-        weather_ui_start();
         // Calendar app, and the next event on faces and the tile, over svc_calendar (P6-03).
         calendar_ui_start();
         // Incoming-call and call screens, Calls app, over svc_call (P6-04).
@@ -1046,6 +1040,8 @@ void app_main(void)
             on_battery(NULL, NULL, 0, &bat, sizeof bat);
         }
         boot_step("ui", ui_start());
+        // TailsWatch+ web notifications use Wi-Fi and render on the LVGL task.
+        boot_step("notify", svc_notify_start());
         ui_nav_set_listener(on_nav_changed, NULL);
         lv_unlock();
         s3w_ui_subscribe(SVC_INPUT_EVENT, SVC_INPUT_EVT_ACTION, on_input_action, NULL, NULL);

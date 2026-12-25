@@ -417,6 +417,7 @@ void wf_init(void)
     wf_register(&wf_face_analog);
     wf_register(&wf_face_modular);
     wf_register(&wf_face_minimal);
+    wf_register(&wf_face_orbit);
     wf_decl_register_samples();
     s_active = s_faces[0];
     ui_nav_register(&wf_picker_screen);

@@ -15,9 +15,7 @@
 #include "svc_link.h"
 #include "svc_settings.h"
 #include "svc_time.h"
-#if S3W_EDITION_PRO
 #include "svc_wifi.h"
-#endif
 
 static void be_read(connect_state_t *out, void *ctx)
 {
@@ -28,7 +26,6 @@ static void be_read(connect_state_t *out, void *ctx)
     out->paired = ble.paired;
     out->connected = out->bluetooth && svc_link_is_up();
     out->sync_age_s = link_time_sync_age_s();
-#if S3W_EDITION_PRO
     svc_wifi_status_t w;
     svc_wifi_get(&w);
     // connect_wifi_state_t and connect_wifi_err_t follow svc_wifi's order.
@@ -39,7 +36,6 @@ static void be_read(connect_state_t *out, void *ctx)
     for (int i = 0; i < w.saved_count && i < CONNECT_WIFI_SAVED_MAX; i++) {
         snprintf(out->wifi.saved[i], sizeof out->wifi.saved[i], "%s", w.saved[i]);
     }
-#endif
 }
 
 static esp_err_t be_set_bluetooth(bool on, void *ctx)
@@ -48,11 +44,16 @@ static esp_err_t be_set_bluetooth(bool on, void *ctx)
     return svc_settings_set_bool(S3W_SETTING_BLUETOOTH, on); // svc_ble follows the setting
 }
 
-#if S3W_EDITION_PRO
 static esp_err_t be_set_wifi(bool on, void *ctx)
 {
     (void)ctx;
     return svc_wifi_set_on(on); // the WIFI setting; svc_wifi follows it
+}
+
+static esp_err_t be_wifi_add(const char *ssid, const char *password, void *ctx)
+{
+    (void)ctx;
+    return svc_wifi_add(ssid, password);
 }
 
 static esp_err_t be_wifi_forget(const char *ssid, void *ctx)
@@ -60,7 +61,6 @@ static esp_err_t be_wifi_forget(const char *ssid, void *ctx)
     (void)ctx;
     return svc_wifi_forget(ssid);
 }
-#endif
 
 static esp_err_t be_reconnect(void *ctx)
 {
@@ -95,17 +95,14 @@ void connect_ui_start(void)
         .set_bluetooth = be_set_bluetooth,
         .reconnect = be_reconnect,
         .forget = be_forget,
-#if S3W_EDITION_PRO
         .set_wifi = be_set_wifi,
+        .wifi_add = be_wifi_add,
         .wifi_forget = be_wifi_forget,
-#endif
     };
     connect_apps_set_backend(&be);
     s3w_ui_subscribe(SVC_BLE_EVENT, SVC_BLE_EVT_STATE, on_change, NULL, NULL);
     s3w_ui_subscribe(SVC_LINK_EVENT, SVC_LINK_EVT_STATE, on_change, NULL, NULL);
     s3w_ui_subscribe(SVC_TIME_EVENT, SVC_TIME_EVT_CHANGED, on_change, NULL, NULL);
-#if S3W_EDITION_PRO
     s3w_ui_subscribe(SVC_WIFI_EVENT, SVC_WIFI_EVT_STATE, on_change, NULL, NULL);
-#endif
     s3w_ui_subscribe(SVC_SETTINGS_EVENT, ESP_EVENT_ANY_ID, on_change, NULL, NULL);
 }

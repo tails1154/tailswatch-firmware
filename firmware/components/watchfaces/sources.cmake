@@ -14,7 +14,8 @@ set(S3W_WF_SRCS
     ${CMAKE_CURRENT_LIST_DIR}/wf_widgets.c
     ${CMAKE_CURRENT_LIST_DIR}/face_digital.c
     ${CMAKE_CURRENT_LIST_DIR}/face_analog.c
-    ${CMAKE_CURRENT_LIST_DIR}/face_text.c)
+    ${CMAKE_CURRENT_LIST_DIR}/face_text.c
+    ${CMAKE_CURRENT_LIST_DIR}/face_orbit.c)
 
 # Sample declarative faces: samples/<id>/face.json embedded as C arrays in a generated
 # wf_samples.c (wf_priv.h: wf_samples[]), re-generated when a sample changes.

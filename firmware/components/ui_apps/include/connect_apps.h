@@ -59,6 +59,7 @@ typedef struct {
     esp_err_t (*reconnect)(void *ctx); // paired but not connected: make the watch easy to find
     esp_err_t (*forget)(void *ctx);    // delete the bond (confirmed by the user)
     esp_err_t (*set_wifi)(bool on, void *ctx);
+    esp_err_t (*wifi_add)(const char *ssid, const char *password, void *ctx);
     esp_err_t (*wifi_forget)(const char *ssid, void *ctx); // a saved network (confirmed by the user)
     void *ctx;
 } connect_backend_t;

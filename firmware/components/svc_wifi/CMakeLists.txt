@@ -3,5 +3,5 @@
 idf_component_register(SRCS "svc_wifi.c" "wifi_link.c" "wifi_nets.c"
                        INCLUDE_DIRS "include"
                        REQUIRES esp_event
-                       PRIV_REQUIRES esp_wifi esp_netif lwip esp_timer nvs_flash svc_link svc_settings svc_time
-                                     svc_worker proto nanopb sys_core heap mbedtls log)
+                       PRIV_REQUIRES esp_wifi esp_netif lwip esp_timer nvs_flash esp_https_ota esp-tls app_update svc_link svc_settings svc_time
+                                     svc_worker proto nanopb sys_core heap mbedtls log svc_power)

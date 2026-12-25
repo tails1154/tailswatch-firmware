@@ -13,6 +13,7 @@ extern const wf_face_def_t wf_face_digital;
 extern const wf_face_def_t wf_face_analog;
 extern const wf_face_def_t wf_face_modular;
 extern const wf_face_def_t wf_face_minimal;
+extern const wf_face_def_t wf_face_orbit;
 
 /** Sample declarative faces, embedded from samples/<id>/face.json by sources.cmake
  *  (generated wf_samples.c). */

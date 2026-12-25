@@ -2,7 +2,7 @@
 # the configuration (IDF), so the Pro services stay listed in both editions.
 set(srcs "app_main.c" "link_hello.c" "link_status.c" "link_time.c" "connect_ui.c" "activity_ui.c")
 if(CONFIG_S3W_EDITION_PRO)
-    list(APPEND srcs "notif_ui.c" "find_ui.c" "memo_ui.c" "media_ui.c" "weather_ui.c" "calendar_ui.c" "call_ui.c"
+    list(APPEND srcs "notif_ui.c" "find_ui.c" "memo_ui.c" "media_ui.c" "calendar_ui.c" "call_ui.c"
                      "ha_ui.c" "apps_link.c" "apps_ui.c")
 endif()
 

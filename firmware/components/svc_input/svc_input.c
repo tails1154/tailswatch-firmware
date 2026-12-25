@@ -225,6 +225,7 @@ esp_err_t svc_input_start(void)
     ESP_RETURN_ON_FALSE(!s.started, ESP_ERR_INVALID_STATE, TAG, "already started");
     s.map[SVC_INPUT_BUTTON_BACK][BTN_GESTURE_SHORT] = SVC_INPUT_ACTION_BACK;
     s.map[SVC_INPUT_BUTTON_BACK][BTN_GESTURE_LONG] = SVC_INPUT_ACTION_SHORTCUT;
+    s.map[SVC_INPUT_BUTTON_BACK][BTN_GESTURE_DOUBLE] = SVC_INPUT_ACTION_AI;
     s.map[SVC_INPUT_BUTTON_POWER][BTN_GESTURE_SHORT] = SVC_INPUT_ACTION_HOME;
     s.map[SVC_INPUT_BUTTON_POWER][BTN_GESTURE_LONG] = SVC_INPUT_ACTION_POWER_MENU;
     s.map[SVC_INPUT_BUTTON_POWER][BTN_GESTURE_TRIPLE] = SVC_INPUT_ACTION_SOS;
@@ -302,6 +303,7 @@ const char *svc_input_action_name(svc_input_action_t action)
         [SVC_INPUT_ACTION_POWER_MENU] = "power menu",
         [SVC_INPUT_ACTION_SHORTCUT] = "shortcut",
         [SVC_INPUT_ACTION_SOS] = "sos",
+        [SVC_INPUT_ACTION_AI] = "assistant",
     };
     return (unsigned)action < SVC_INPUT_ACTION_COUNT ? k_names[action] : "?";
 }

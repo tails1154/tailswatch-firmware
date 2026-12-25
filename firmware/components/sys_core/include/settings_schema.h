@@ -31,8 +31,12 @@
     BOOL(CALL_RING,          "call_ring",    true) /* ring for calls, P6-04 */\
     /* Connections */                                                        \
     BOOL(BLUETOOTH,          "bt_on",        true) /* svc_ble follows it */  \
-    BOOL(WIFI,               "wifi_on",      false) /* svc_wifi follows it */\
-    INT (WIFI_IDLE_OFF,      "wifi_idle_min", 10, 0, 120) /* min unused->off; 0=never */\
+    BOOL(WIFI,               "wifi_on",      true) /* svc_wifi follows it */\
+    INT (WIFI_IDLE_OFF,      "wifi_idle_min", 0, 0, 120) /* normal mode never; saver uses 10 min */\
+    BOOL(WEATHER_LOCAL,      "weather_local", false) /* use local Open-Meteo proxy */\
+    STR (WEATHER_ZIP,        "weather_zip",   "", 15) /* postal/ZIP code */\
+    STR (CODEX_TOKEN,        "codex_token",   "", 512) /* linked 1154codex bearer token */\
+    INT (OTA_SERVER,         "ota_server",    0, 0, 2) /* 0 auto, 1 local, 2 public */\
     /* Battery */                                                            \
     BOOL(BATTERY_SAVER,      "pwr_saver",    false)                          \
     /* Notifications */                                                      \

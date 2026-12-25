@@ -33,6 +33,7 @@ typedef enum {
     SVC_INPUT_ACTION_POWER_MENU, // power menu (docs/03 F3)
     SVC_INPUT_ACTION_SHORTCUT,   // user shortcut (default flashlight, P3)
     SVC_INPUT_ACTION_SOS,        // SOS (docs/03 F3; phone side in P4)
+    SVC_INPUT_ACTION_AI,         // BOOT double press: open the watch assistant
     SVC_INPUT_ACTION_COUNT,
 } svc_input_action_t;
 

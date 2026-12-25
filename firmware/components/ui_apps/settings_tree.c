@@ -32,6 +32,7 @@ static const settings_opt_t SENSITIVITY_OPTS[] = {{"Low", 0}, {"Medium", 1}, {"H
 static const settings_opt_t HAPTICS_OPTS[] = {{"Off", 0}, {"Light", 1}, {"Medium", 2}, {"Strong", 3}};
 // Bit 0 = Sunday (alarm_sched.h, modes.h). Anything else reads "Custom".
 static const settings_opt_t DAYS_OPTS[] = {{"Off", 0}, {"Every day", 0x7F}, {"Weekdays", 0x3E}, {"Weekends", 0x41}};
+static const settings_opt_t OTA_SERVER_OPTS[] = {{"Automatic", 0}, {"Local 10.0.0.18", 1}, {"Public tails1154.com", 2}};
 
 // --- Row builders (designated initialisers keep the tables readable) --------------------------
 
@@ -104,6 +105,13 @@ static const settings_node_t REGION_ROWS[] = {
     INFO_TEXT("Language", "English"),
 };
 
+static const settings_node_t WEATHER_ROWS[] = {
+    TOGGLE("Use local weather server", WEATHER_LOCAL),
+    APP("Weather location", NULL, "weather.config"),
+    INFO_TEXT("Local server", "10.0.0.18"),
+    INFO_TEXT("Public server", "tails1154.com"),
+};
+
 static const settings_node_t ABOUT_ROWS[] = {
     INFO_TEXT("Model", "S3Wear"),
     INFO("Firmware", SETTINGS_INFO_VERSION),
@@ -120,6 +128,7 @@ static const settings_node_t DEV_ROWS[] = {
 static const settings_node_t SYSTEM_ROWS[] = {
     PAGE("About", NULL, ABOUT_ROWS),
     PAGE("Developer options", NULL, DEV_ROWS),
+    CHOICE("Services Server", OTA_SERVER, OTA_SERVER_OPTS),
     ACTION("Restart", SETTINGS_ACT_RESTART, NULL, false),
     ACTION("Power off", SETTINGS_ACT_POWER_OFF, NULL, false),
     ACTION("Factory reset", SETTINGS_ACT_FACTORY_RESET, "Settings go back to their defaults and the watch restarts.", true),
@@ -140,6 +149,7 @@ static const settings_node_t ROOT_ROWS[] = {
     SOON("Security", ICON_EYE_OFF),
     PAGE("Accessibility", ICON_IMAGE, ACCESS_ROWS),
     PAGE("Language & region", ICON_GPS, REGION_ROWS),
+    PAGE("Weather", ICON_GPS, WEATHER_ROWS),
     PAGE("System", ICON_SETTINGS, SYSTEM_ROWS),
 };
 

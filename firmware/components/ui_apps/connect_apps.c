@@ -59,12 +59,19 @@ static esp_err_t stub_wifi_forget(const char *ssid, void *ctx)
     return ESP_ERR_NOT_SUPPORTED;
 }
 
+static esp_err_t stub_wifi_add(const char *ssid, const char *password, void *ctx)
+{
+    (void)ssid; (void)password; (void)ctx;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
 static connect_backend_t s_be = {
     .read = stub_read,
     .set_bluetooth = stub_set_bluetooth,
     .reconnect = stub_action,
     .forget = stub_action,
     .set_wifi = stub_set_bluetooth,
+    .wifi_add = stub_wifi_add,
     .wifi_forget = stub_wifi_forget,
 };
 
@@ -75,6 +82,7 @@ void connect_apps_set_backend(const connect_backend_t *b)
     s_be.reconnect = b && b->reconnect ? b->reconnect : stub_action;
     s_be.forget = b && b->forget ? b->forget : stub_action;
     s_be.set_wifi = b && b->set_wifi ? b->set_wifi : stub_set_bluetooth;
+    s_be.wifi_add = b && b->wifi_add ? b->wifi_add : stub_wifi_add;
     s_be.wifi_forget = b && b->wifi_forget ? b->wifi_forget : stub_wifi_forget;
     s_be.ctx = b ? b->ctx : NULL;
 }
@@ -89,9 +97,8 @@ typedef struct {
     char forget_ssid[CONNECT_SSID_MAX + 1]; // Wi-Fi page: the network the open dialog is about
 } page_t;
 
-#if S3W_EDITION_PRO
 static const screen_def_t wifi_screen;
-#endif
+static const screen_def_t wifi_add_screen;
 
 static void age_text(int32_t age_s, char *buf, size_t len)
 {
@@ -145,7 +152,6 @@ static void reconnect_clicked(lv_event_t *e)
     ui_toast_show(err == ESP_OK ? "Looking for your phone" : "Not available", 0);
 }
 
-#if S3W_EDITION_PRO
 static void wifi_clicked(lv_event_t *e)
 {
     (void)e;
@@ -164,7 +170,6 @@ static const char *wifi_summary(const connect_wifi_t *w)
     default: return "Not connected";
     }
 }
-#endif
 
 static void forget_confirmed(bool ok, void *ctx)
 {
@@ -230,10 +235,8 @@ static void page_build(page_t *p)
         lv_obj_t *row = s3w_list_add_row(p->list, NULL, "Reconnect", NULL, NULL);
         lv_obj_add_event_cb(row, reconnect_clicked, LV_EVENT_CLICKED, p);
     }
-#if S3W_EDITION_PRO
     lv_obj_t *wifi = s3w_list_add_row(p->list, NULL, "Wi-Fi", NULL, wifi_summary(&st.wifi));
     lv_obj_add_event_cb(wifi, wifi_clicked, LV_EVENT_CLICKED, p);
-#endif
     if (st.paired) {
         lv_obj_t *row = s3w_list_add_row(p->list, NULL, "Forget phone", NULL, NULL);
         lv_obj_set_style_text_color(lv_obj_get_child(lv_obj_get_child(row, 0), 0), ui_color(UI_COLOR_DANGER), 0);
@@ -283,8 +286,6 @@ static const screen_def_t connections_screen = {
 };
 
 // --- Wi-Fi page -----------------------------------------------------------------------------
-#if S3W_EDITION_PRO
-
 static const char *signal_text(int8_t rssi)
 {
     return rssi >= -60 ? "Strong signal" : rssi >= -72 ? "Good signal" : "Weak signal";
@@ -348,6 +349,63 @@ static void wifi_saved_clicked(lv_event_t *e)
                     wifi_forget_confirmed, p);
 }
 
+typedef struct {
+    lv_obj_t *ssid;
+    lv_obj_t *password;
+} wifi_add_state_t;
+
+static void wifi_add_save(lv_event_t *e)
+{
+    wifi_add_state_t *s = lv_event_get_user_data(e);
+    const char *ssid = lv_textarea_get_text(s->ssid);
+    const char *password = lv_textarea_get_text(s->password);
+    const esp_err_t err = s_be.wifi_add(ssid, password, s_be.ctx);
+    if (err == ESP_OK) {
+        ui_toast_show("Wi-Fi saved; connecting", 0);
+        ui_nav_pop();
+        connect_apps_changed();
+    } else {
+        ui_toast_show(err == ESP_ERR_INVALID_ARG ? "SSID or password invalid" : "Could not save Wi-Fi", 0);
+    }
+}
+
+static void wifi_add_clicked(lv_event_t *e)
+{
+    (void)e;
+    ui_nav_push(&wifi_add_screen, NULL);
+}
+
+static void wifi_add_create(ui_screen_t *screen, lv_obj_t *root, const void *args)
+{
+    (void)args;
+    wifi_add_state_t *s = ui_screen_state(screen);
+    s3w_header_create(root, "Add Wi-Fi network");
+    s->ssid = lv_textarea_create(root);
+    lv_textarea_set_placeholder_text(s->ssid, "Network name (SSID)");
+    lv_textarea_set_one_line(s->ssid, true);
+    lv_obj_set_size(s->ssid, 370, 48);
+    lv_obj_align(s->ssid, LV_ALIGN_TOP_MID, 0, 62);
+    s->password = lv_textarea_create(root);
+    lv_textarea_set_placeholder_text(s->password, "Password");
+    lv_textarea_set_one_line(s->password, true);
+    lv_textarea_set_password_mode(s->password, true);
+    lv_obj_set_size(s->password, 370, 48);
+    lv_obj_align(s->password, LV_ALIGN_TOP_MID, 0, 118);
+    lv_obj_t *save = s3w_button_create(root, S3W_BUTTON_PRIMARY, "Save and connect");
+    lv_obj_align(save, LV_ALIGN_TOP_MID, 0, 176);
+    lv_obj_add_event_cb(save, wifi_add_save, LV_EVENT_CLICKED, s);
+    lv_obj_t *keyboard = lv_keyboard_create(root);
+    lv_obj_set_size(keyboard, 410, 230);
+    lv_obj_align(keyboard, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(keyboard, s->ssid);
+}
+
+static const screen_def_t wifi_add_screen = {
+    .id = "wifi.add",
+    .on_create = wifi_add_create,
+    .state_size = sizeof(wifi_add_state_t),
+};
+
 static void wifi_build(page_t *p)
 {
     connect_state_t st;
@@ -382,7 +440,8 @@ static void wifi_build(page_t *p)
         lv_obj_set_user_data(row, (void *)(uintptr_t)i);
         lv_obj_add_event_cb(row, wifi_saved_clicked, LV_EVENT_CLICKED, p);
     }
-    info_row(p->list, w->saved_count ? "Add more" : "None yet", "From the phone app", NULL);
+    lv_obj_t *add = s3w_button_create(p->list, S3W_BUTTON_PRIMARY, "Add Wi-Fi network");
+    lv_obj_add_event_cb(add, wifi_add_clicked, LV_EVENT_CLICKED, p);
     bottom_pad(p->list);
     lv_obj_update_layout(p->list);
     lv_obj_scroll_to_y(p->list, y, LV_ANIM_OFF);
@@ -412,7 +471,6 @@ static const screen_def_t wifi_screen = {
     .on_resume = wifi_resume,
     .state_size = sizeof(page_t),
 };
-#endif
 
 void connect_apps_changed(void)
 {
@@ -423,11 +481,9 @@ void connect_apps_changed(void)
     if (ui_screen_def(top) == &connections_screen) {
         page_build(ui_screen_state(top));
     }
-#if S3W_EDITION_PRO
     else if (ui_screen_def(top) == &wifi_screen) {
         wifi_build(ui_screen_state(top));
     }
-#endif
 }
 
 void connect_apps_init(void)
@@ -438,7 +494,6 @@ void connect_apps_init(void)
     }
     s_done = true;
     ui_nav_register(&connections_screen);
-#if S3W_EDITION_PRO
     ui_nav_register(&wifi_screen);
-#endif
+    ui_nav_register(&wifi_add_screen);
 }

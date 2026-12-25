@@ -19,6 +19,7 @@
 #include "s3w_event.h"
 #include "s3w_task.h"
 #include "svc_settings.h"
+#include "svc_power.h"
 #include "svc_time.h"
 #include "svc_worker.h"
 #include "wifi_priv.h"
@@ -229,15 +230,16 @@ static void sntp_off(void)
 
 // --- Idle switch-off (worker) ---------------------------------------------------------------
 
-// Count WIFI_IDLE_OFF minutes from now, or stop counting (off, held, 0 = never).
+// Count the idle period only in Battery Saver mode. Normal operation keeps Wi-Fi on.
 static void idle_rearm(void)
 {
     esp_timer_stop(s.idle_timer);
     s3w_mutex_lock(s.lock, UINT32_MAX);
     const bool held = s.st.holders > 0;
     s3w_mutex_unlock(s.lock);
-    const int32_t min = svc_settings_get_int(S3W_SETTING_WIFI_IDLE_OFF);
-    if (s.radio && !held && min > 0) {
+    const int32_t configured_min = svc_settings_get_int(S3W_SETTING_WIFI_IDLE_OFF);
+    const int32_t min = configured_min > 0 ? configured_min : 10;
+    if (s.radio && !held && svc_power_saver()) {
         esp_timer_start_once(s.idle_timer, (uint64_t)min * 60 * 1000000);
     }
 }
@@ -254,8 +256,9 @@ static void w_idle(void *ctx)
     s3w_mutex_lock(s.lock, UINT32_MAX);
     const bool held = s.st.holders > 0;
     s3w_mutex_unlock(s.lock);
-    const int32_t min = svc_settings_get_int(S3W_SETTING_WIFI_IDLE_OFF);
-    if (!s.radio || held || min <= 0) {
+    const int32_t configured_min = svc_settings_get_int(S3W_SETTING_WIFI_IDLE_OFF);
+    const int32_t min = configured_min > 0 ? configured_min : 10;
+    if (!s.radio || held || !svc_power_saver()) {
         return;
     }
     ESP_LOGI(TAG, "unused for %ld min: off", (long)min);
@@ -906,7 +909,7 @@ esp_err_t svc_wifi_start(void)
     ESP_RETURN_ON_ERROR(netif_up(), TAG, "netif");
     const esp_timer_create_args_t ta = {.callback = timer_cb, .name = "wifi"};
     ESP_RETURN_ON_ERROR(esp_timer_create(&ta, &s.timer), TAG, "timer");
-    // Wi-Fi left on unused drains the battery: off after WIFI_IDLE_OFF minutes (one-shot, re-armed).
+    // Battery Saver may turn unused Wi-Fi off; normal mode never applies this timer.
     const esp_timer_create_args_t ia = {.callback = idle_cb, .name = "wifi_idle"};
     ESP_RETURN_ON_ERROR(esp_timer_create(&ia, &s.idle_timer), TAG, "idle timer");
     ESP_RETURN_ON_ERROR(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_idf_event, NULL, NULL),

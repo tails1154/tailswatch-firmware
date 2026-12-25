@@ -22,16 +22,16 @@ static const char *TAG = "link_hello";
 // Capabilities (docs/06 §4), added with the features they name. The Community edition has
 // none of them (docs/10 §3). NULL ends the list.
 static const char *const CAPS[] = {
+    "weather",           // WeatherUpdate
+    "wifi.prov",         // WifiConfig / WifiStatus
 #if S3W_EDITION_PRO
     "notif.actions",     // NotificationAction requests and dismissals (P4-07)
     "notif.bitmap_text", // TextBitmap for scripts the fonts lack (P4-07)
     "media",             // MediaState / MediaCommand / MediaArtwork (P6-01)
     "media.bitmap_text", // media_text_bitmap: titles in scripts the fonts lack (P6-01)
-    "weather",           // WeatherUpdate (P6-02)
     "calendar",          // CalendarUpdate (P6-03)
     "call",              // CallState / CallCommand (P6-04)
     "apps.v1",           // AppList / AppInstallBegin / TRANSFER_APP / AppCommand (P8-09)
-    "wifi.prov",         // WifiConfig / WifiStatus (P9-01)
     "ha",                // HaConfig / HaCommand / HaStates (P9-05)
     "memo.v1",           // TRANSFER_MEMO_UP: voice memos to the phone (P7-01)
     "screenshot.v1",     // ScreenshotRequest, TRANSFER_SCREENSHOT_UP (P8-19)

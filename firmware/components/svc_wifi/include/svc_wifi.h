@@ -6,9 +6,8 @@
 // Joined: SNTP sets the clock (svc_time, source SNTP) at once and every 6 h. Off: the driver is
 // deinitialised, which gives its internal RAM back.
 //
-// Idle: with nobody holding it (svc_wifi_acquire()), Wi-Fi switches itself off (setting WIFI) after
-// WIFI_IDLE_OFF minutes (default 10, 0 = never), counted from the switch going on, a join, an added
-// network or the last release.
+// Idle: Wi-Fi stays on normally. Battery Saver may switch it off after the configured idle period
+// (10 minutes by default in saver mode), unless a caller holds it with svc_wifi_acquire().
 //
 // RAM: the driver needs internal RAM the watch only has with less elsewhere; a hook
 // (svc_wifi_set_ram_hook) frees some before the driver starts and takes it back after it stops.
@@ -104,6 +103,19 @@ void svc_wifi_set_ram_hook(svc_wifi_ram_hook_t hook);
 
 /** Ask the time server again now (joined only; ESP_ERR_INVALID_STATE otherwise). */
 esp_err_t svc_wifi_sntp_sync(void);
+
+/** Start a verified HTTPS OTA update from the configured TailsWatch+ endpoint. */
+esp_err_t wifi_link_ota_start(void);
+
+typedef enum {
+    WIFI_OTA_IDLE,
+    WIFI_OTA_STARTING,
+    WIFI_OTA_DOWNLOADING,
+    WIFI_OTA_VERIFYING,
+    WIFI_OTA_FAILED,
+} wifi_ota_state_t;
+
+void wifi_link_ota_get(wifi_ota_state_t *state, int *percent, char *error, size_t error_len);
 
 void svc_wifi_get(svc_wifi_status_t *out);
 

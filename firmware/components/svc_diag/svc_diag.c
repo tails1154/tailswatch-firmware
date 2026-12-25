@@ -43,6 +43,7 @@ esp_err_t svc_diag_console_start(void)
     ESP_RETURN_ON_ERROR(diag_register_alarm(), TAG, "alarm");
     ESP_RETURN_ON_ERROR(diag_register_modes(), TAG, "modes");
     ESP_RETURN_ON_ERROR(diag_register_ble(), TAG, "ble");
+    ESP_RETURN_ON_ERROR(diag_register_wifi(), TAG, "wifi");
 #if S3W_EDITION_PRO
     ESP_RETURN_ON_ERROR(diag_register_notify(), TAG, "notify");
     ESP_RETURN_ON_ERROR(diag_register_find(), TAG, "find");
@@ -50,7 +51,6 @@ esp_err_t svc_diag_console_start(void)
     ESP_RETURN_ON_ERROR(diag_register_screenshot(), TAG, "screenshot");
     ESP_RETURN_ON_ERROR(diag_register_media(), TAG, "media");
     ESP_RETURN_ON_ERROR(diag_register_weather(), TAG, "weather");
-    ESP_RETURN_ON_ERROR(diag_register_wifi(), TAG, "wifi");
     ESP_RETURN_ON_ERROR(diag_register_ha(), TAG, "ha");
     ESP_RETURN_ON_ERROR(diag_register_calendar(), TAG, "calendar");
     ESP_RETURN_ON_ERROR(diag_register_call(), TAG, "call");

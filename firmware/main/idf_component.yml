@@ -14,5 +14,3 @@ dependencies:
     version: "==1.6.2"
   joltwallet/littlefs:
     version: "==1.22.3"
-  espressif/esp-sr:
-    version: "==2.5.5"

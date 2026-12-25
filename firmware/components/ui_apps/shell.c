@@ -4,16 +4,20 @@
 #include <string.h>
 
 #include "battery_apps.h"
+#include "activity_apps.h"
 #include "clock_priv.h"
 #include "connect_apps.h"
 #include "s3w_edition.h"
 #include "settings_apps.h"
+#include "weather_apps.h"
+#include "update_apps.h"
+#include "ai_apps.h"
+#include "svc_wifi.h"
 #include "shell_priv.h"
 #if S3W_EDITION_PRO
 #include "find_apps.h"
 #include "flashlight_apps.h"
 #include "media_apps.h"
-#include "weather_apps.h"
 #include "calendar_apps.h"
 #include "ha_apps.h"
 #include "memo_apps.h"
@@ -33,9 +37,11 @@ static const shell_app_t SYSTEM_APPS[] = {
     {"stopwatch", "Stopwatch", LV_SYMBOL_PLAY, 0xFF9F0A, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"world_clock", "World clock", LV_SYMBOL_GPS, 0x40C8E0, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"activity", "Activity", LV_SYMBOL_REFRESH, UI_COLOR_MOVE, SHELL_APP_SYSTEM, NULL, NULL, NULL},
+    {"weather", "Weather", "\xEF\x86\x85" /* sun */, 0x40C8E0, SHELL_APP_SYSTEM, NULL, NULL, NULL},
+    {"system_update", "System update", LV_SYMBOL_REFRESH, 0x3D8BFF, SHELL_APP_SYSTEM, NULL, NULL, NULL},
+    {"assistant", "Assistant", LV_SYMBOL_AUDIO, 0xBF5AF2, SHELL_APP_SYSTEM, NULL, NULL, NULL},
 #if S3W_EDITION_PRO
     {"heart_rate", "Heart rate", LV_SYMBOL_PLUS, UI_COLOR_DANGER, SHELL_APP_SYSTEM, NULL, NULL, NULL},
-    {"weather", "Weather", "\xEF\x86\x85" /* sun */, 0x40C8E0, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"media", "Media", LV_SYMBOL_AUDIO, 0xBF5AF2, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"memos", "Voice memos", LV_SYMBOL_AUDIO, UI_COLOR_DANGER, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"calendar", "Calendar", LV_SYMBOL_LIST, UI_COLOR_DANGER, SHELL_APP_SYSTEM, NULL, NULL, NULL},
@@ -137,12 +143,15 @@ void shell_init(void)
     ui_nav_register(&shell_launcher_screen);
     clock_apps_init(); // Alarms, Timer, Stopwatch, World clock (P3-07)
     battery_apps_init(); // Battery app, charging screen (P3-09)
+    activity_apps_init(); // Steps, distance, calories and active time
     settings_apps_init(); // Settings app (P3-10)
+    weather_apps_init();  // Weather app and weather data model (P6-02)
+    update_apps_init();   // HTTPS system updater
+    ai_apps_init();       // 1154codex assistant and microphone dictation
 #if S3W_EDITION_PRO
     find_apps_init();     // Find phone (P4-08)
     flashlight_apps_init(); // Flashlight (P8-15)
     media_apps_init();    // Media (P6-01)
-    weather_apps_init();  // Weather, and the weather on faces and tiles (P6-02)
     calendar_apps_init(); // Calendar agenda, and the next event on faces and tiles (P6-03)
     call_apps_init();     // Calls: incoming and call screens, missed calls (P6-04)
     ha_apps_init();       // Home: Home Assistant entities (P9-05)

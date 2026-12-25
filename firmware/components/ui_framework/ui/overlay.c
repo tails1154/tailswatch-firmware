@@ -398,6 +398,8 @@ static void alert_build(void)
         lv_obj_t *body = lv_label_create(a);
         lv_label_set_text(body, s_cur.body);
         lv_obj_set_width(body, LV_PCT(100));
+        lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
+        lv_obj_set_height(body, LV_SIZE_CONTENT);
         lv_obj_set_style_text_align(body, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_font(body, UI_FONT_BODY, 0);
         lv_obj_set_style_text_color(body, ui_color(UI_COLOR_TEXT_DIM), 0);

@@ -42,7 +42,7 @@ static esp_err_t i2s_init(const drv_audio_config_t *cfg)
 
     // Both directions share MCLK/BCLK/WS. esp_codec_dev reconfigures rate/slots on open
     // and enables/disables the channels itself.
-    const i2s_std_config_t std_cfg = {
+    i2s_std_config_t std_cfg = {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(DEFAULT_RATE),
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
@@ -53,9 +53,23 @@ static esp_err_t i2s_init(const drv_audio_config_t *cfg)
             .din = cfg->din,
         },
     };
+    // Waveshare's ES8311/ES7210 share a 256*Fs master clock.  Set this
+    // explicitly instead of relying on the IDF helper's default: IDF 5.5.x
+    // can otherwise pass an invalid MCLK divisor into the S3 clock setup when
+    // the RX channel is opened after the system sound service.
+    std_cfg.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
     esp_err_t err = i2s_channel_init_std_mode(s_audio.tx, &std_cfg);
     if (err == ESP_OK) {
         err = i2s_channel_init_std_mode(s_audio.rx, &std_cfg);
+    }
+    // The Waveshare BSP enables both channels before handing them to
+    // esp_codec_dev.  Leaving them READY and relying on codec open/close makes
+    // ES7210 reads stall on this board after the first capture.
+    if (err == ESP_OK) {
+        err = i2s_channel_enable(s_audio.tx);
+    }
+    if (err == ESP_OK) {
+        err = i2s_channel_enable(s_audio.rx);
     }
     if (err != ESP_OK) {
         i2s_del_channel(s_audio.tx);

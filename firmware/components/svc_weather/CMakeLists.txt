@@ -1,2 +1,3 @@
-# Pro edition only (docs/10 §3). Empty so that REQUIRES lists in the Community tree resolve.
-idf_component_register()
+idf_component_register(SRCS "svc_weather.c"
+                       INCLUDE_DIRS "include"
+                       REQUIRES svc_link proto)
