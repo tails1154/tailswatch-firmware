@@ -3,6 +3,7 @@
 // Radio setup and frame I/O live here; the protocol is in download_play.c.
 #include <stdatomic.h>
 #include <errno.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,7 @@
 #include "driver/gpio.h"
 #include "esp_event.h"
 #include "esp_idf_version.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
@@ -277,20 +279,47 @@ static void event(void *arg, esp_event_base_t base, int32_t id, void *data)
 
 static bool read_file(const char *path, uint8_t **out, size_t *out_len, size_t max_len)
 {
+    errno = 0;
     FILE *file = fopen(path, "rb");
     if (!file) {
-        ESP_LOGW(TAG, "cannot open %s: %s", path, strerror(errno));
+        ESP_LOGE(TAG, "cannot open %s: errno=%d (%s)", path, errno, strerror(errno));
         return false;
     }
-    if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return false; }
-    const long size = ftell(file);
-    if (size <= 0 || (size_t)size > max_len || fseek(file, 0, SEEK_SET) != 0) {
+    if (fseek(file, 0, SEEK_END) != 0) {
+        ESP_LOGE(TAG, "cannot seek %s: errno=%d (%s)", path, errno, strerror(errno));
         fclose(file);
-        ESP_LOGW(TAG, "invalid size for %s", path);
         return false;
     }
-    uint8_t *data = malloc((size_t)size);
-    if (!data || fread(data, 1, (size_t)size, file) != (size_t)size) {
+    const long size = ftell(file);
+    if (size <= 0 || (size_t)size > max_len) {
+        ESP_LOGE(TAG, "invalid size for %s: size=%ld max=%u errno=%d (%s)",
+                 path, size, (unsigned)max_len, errno, strerror(errno));
+        fclose(file);
+        return false;
+    }
+    if (fseek(file, 0, SEEK_SET) != 0) {
+        ESP_LOGE(TAG, "cannot rewind %s: errno=%d (%s)", path, errno, strerror(errno));
+        fclose(file);
+        return false;
+    }
+    // Assets and the selected NDS can exceed the sender's internal heap.
+    // Prefer the board's 8 MB PSRAM so the radio and FreeRTOS objects retain
+    // internal RAM for DMA-capable work.
+    uint8_t *data = heap_caps_malloc((size_t)size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!data) data = heap_caps_malloc((size_t)size, MALLOC_CAP_8BIT);
+    if (!data) {
+        ESP_LOGE(TAG, "cannot allocate %ld bytes for %s (free internal=%u psram=%u)",
+                 size, path,
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+        fclose(file);
+        return false;
+    }
+    errno = 0;
+    const size_t got = fread(data, 1, (size_t)size, file);
+    if (got != (size_t)size) {
+        ESP_LOGE(TAG, "short read %s: got=%u expected=%ld eof=%d error=%d errno=%d (%s)",
+                 path, (unsigned)got, size, feof(file), ferror(file), errno, strerror(errno));
         free(data);
         fclose(file);
         return false;
@@ -299,6 +328,21 @@ static bool read_file(const char *path, uint8_t **out, size_t *out_len, size_t m
     *out = data;
     *out_len = (size_t)size;
     return true;
+}
+
+static void log_sd_directory(const char *path)
+{
+    DIR *directory = opendir(path);
+    if (!directory) {
+        ESP_LOGE(TAG, "cannot list %s: errno=%d (%s)", path, errno, strerror(errno));
+        return;
+    }
+    ESP_LOGI(TAG, "listing %s:", path);
+    struct dirent *entry;
+    unsigned count = 0;
+    while ((entry = readdir(directory)) != NULL && count++ < 64)
+        ESP_LOGI(TAG, "  %s", entry->d_name);
+    closedir(directory);
 }
 
 static bool mount_sd(void)
@@ -311,7 +355,11 @@ static bool mount_sd(void)
         .quadhd_io_num = -1,
         .max_transfer_sz = 4096,
     };
-    if (spi_bus_initialize(SPI3_HOST, &bus, SPI_DMA_CH_AUTO) != ESP_OK) return false;
+    esp_err_t err = spi_bus_initialize(SPI3_HOST, &bus, SPI_DMA_CH_AUTO);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "SD SPI bus init failed: %s (0x%x)", esp_err_to_name(err), err);
+        return false;
+    }
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
     host.slot = SPI3_HOST;
     sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
@@ -322,7 +370,13 @@ static bool mount_sd(void)
         .max_files = 4,
         .allocation_unit_size = 16 * 1024,
     };
-    return esp_vfs_fat_sdspi_mount("/sd", &host, &slot, &mount, &s_sd_card) == ESP_OK;
+    err = esp_vfs_fat_sdspi_mount("/sd", &host, &slot, &mount, &s_sd_card);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "SD mount failed: %s (0x%x)", esp_err_to_name(err), err);
+        return false;
+    }
+    ESP_LOGI(TAG, "SD mounted at /sd");
+    return true;
 }
 
 static void configure_exit_button(void)
@@ -344,20 +398,44 @@ static bool exit_button_pressed(void)
 
 static bool load_assets(dlp_assets_t *assets)
 {
-    if (!read_file("/sd/homebrew/assets.bin", &s_assets_blob, &s_assets_blob_len, 2 * 1024 * 1024)) return false;
+    if (!read_file("/sd/homebrew/assets.bin", &s_assets_blob, &s_assets_blob_len, 2 * 1024 * 1024)) {
+        ESP_LOGE(TAG, "assets.bin could not be read from /sd/homebrew/assets.bin");
+        log_sd_directory("/sd");
+        log_sd_directory("/sd/homebrew");
+        return false;
+    }
     const uint8_t *assets_start = s_assets_blob;
     const size_t length = s_assets_blob_len;
-    if (length < 48 || memcmp(assets_start, "DSGBA001", 8)) return false;
+    ESP_LOGI(TAG, "assets.bin read: %u bytes", (unsigned)length);
+    if (length < 48) {
+        ESP_LOGE(TAG, "assets.bin too small: %u bytes", (unsigned)length);
+        return false;
+    }
+    if (memcmp(assets_start, "DSGBA001", 8)) {
+        ESP_LOGE(TAG, "assets.bin bad magic: %02x %02x %02x %02x %02x %02x %02x %02x",
+                 assets_start[0], assets_start[1], assets_start[2], assets_start[3],
+                 assets_start[4], assets_start[5], assets_start[6], assets_start[7]);
+        return false;
+    }
     const uint8_t *data[5];
     size_t sizes[5];
     for (unsigned i = 0; i < 5; ++i) {
         uint32_t offset = read32(assets_start + 8 + i * 8);
         uint32_t size = read32(assets_start + 12 + i * 8);
-        if (offset < 48 || offset > length || size > length - offset) return false;
+        ESP_LOGI(TAG, "assets section %u: offset=0x%lx size=%lu", i,
+                 (unsigned long)offset, (unsigned long)size);
+        if (offset < 48 || offset > length || size > length - offset) {
+            ESP_LOGE(TAG, "assets section %u outside file", i);
+            return false;
+        }
         data[i] = assets_start + offset;
         sizes[i] = size;
     }
-    if (sizes[3] != 512 || sizes[4] != 32) return false;
+    if (sizes[3] != 512 || sizes[4] != 32) {
+        ESP_LOGE(TAG, "invalid icon or palette size: icon=%u palette=%u",
+                 (unsigned)sizes[3], (unsigned)sizes[4]);
+        return false;
+    }
     char selected_name[128] = {0};
     nvs_handle_t nvs;
     if (nvs_open("homebrew", NVS_READONLY, &nvs) == ESP_OK) {
@@ -370,7 +448,10 @@ static bool load_assets(dlp_assets_t *assets)
     char selected_path[160];
     snprintf(selected_path, sizeof selected_path, "/sd/homebrew/%s", selected_name);
     ESP_LOGI(TAG, "Loading selected homebrew: %s", selected_path);
-    if (!read_file(selected_path, &s_homebrew, &s_homebrew_len, 4 * 1024 * 1024)) return false;
+    if (!read_file(selected_path, &s_homebrew, &s_homebrew_len, 4 * 1024 * 1024)) {
+        ESP_LOGE(TAG, "selected homebrew could not be read: %s", selected_path);
+        return false;
+    }
     *assets = (dlp_assets_t){
         .station = data[0], .station_length = sizes[0],
         .menu = data[1], .menu_length = sizes[1],
