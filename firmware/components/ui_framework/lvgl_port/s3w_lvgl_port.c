@@ -325,11 +325,45 @@ esp_err_t s3w_lvgl_port_init(const s3w_lvgl_port_cfg_t *cfg)
     lv_tjpgd_deinit();
     lv_tick_set_cb(tick_cb);
 
-    const size_t buf_bytes = S3W_LVGL_PORT_BUF_BYTES(cfg->hres, cfg->buf_lines);
-    uint8_t *bufs = heap_caps_malloc(2 * buf_bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-    ESP_RETURN_ON_FALSE(bufs, ESP_ERR_NO_MEM, TAG, "draw buffers (2 x %u B internal DMA)", (unsigned)buf_bytes);
+    size_t buf_bytes = 0;
+    uint16_t buf_lines = 0;
+    const uint32_t dma_caps = MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL;
+    uint8_t *bufs = NULL;
+    bool single = false;
+    const size_t requested_bytes = S3W_LVGL_PORT_BUF_BYTES(cfg->hres, cfg->buf_lines);
+    bufs = heap_caps_malloc(2 * requested_bytes, dma_caps);
+    if (bufs) {
+        buf_bytes = requested_bytes;
+        buf_lines = cfg->buf_lines;
+    } else {
+        // Internal DMA RAM can be fragmented after Wi-Fi prewarm. A small single
+        // partial-render band is sufficient for correctness and leaves RAM for BLE,
+        // audio, and the rest of the watch services.
+        const uint16_t candidates[] = {8, (uint16_t)(cfg->buf_lines / 4),
+                                       (uint16_t)(cfg->buf_lines / 2), cfg->buf_lines};
+        for (size_t i = 0; i < sizeof candidates / sizeof candidates[0] && !bufs; i++) {
+            const uint16_t lines = candidates[i] < 8 ? 8 : candidates[i];
+            bool duplicate = false;
+            for (size_t j = 0; j < i; j++) {
+                duplicate = duplicate || candidates[j] == lines;
+            }
+            if (duplicate) {
+                continue;
+            }
+            const size_t candidate_bytes = S3W_LVGL_PORT_BUF_BYTES(cfg->hres, lines);
+            bufs = heap_caps_malloc(candidate_bytes, dma_caps);
+            if (bufs) {
+                buf_bytes = candidate_bytes;
+                buf_lines = lines;
+                single = true;
+            }
+        }
+    }
+    ESP_RETURN_ON_FALSE(bufs, ESP_ERR_NO_MEM, TAG, "draw buffers (DMA largest %u B)",
+                        (unsigned)heap_caps_get_largest_free_block(dma_caps));
+    s_port.cfg.buf_lines = buf_lines;
     void *buf1 = bufs;
-    void *buf2 = bufs + buf_bytes;
+    void *buf2 = single ? NULL : bufs + buf_bytes;
 
     lv_display_t *disp = lv_display_create(cfg->hres, cfg->vres);
     ESP_RETURN_ON_FALSE(disp, ESP_ERR_NO_MEM, TAG, "display");
@@ -338,6 +372,7 @@ esp_err_t s3w_lvgl_port_init(const s3w_lvgl_port_cfg_t *cfg)
     lv_display_set_buffers(disp, buf1, buf2, buf_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     s_port.buf = bufs;
     s_port.buf_bytes = buf_bytes;
+    s_port.single = single;
     const esp_lcd_panel_io_callbacks_t cbs = {.on_color_trans_done = on_trans_done};
     ESP_RETURN_ON_ERROR(esp_lcd_panel_io_register_event_callbacks(cfg->io, &cbs, disp), TAG, "io cbs");
 #else
@@ -369,9 +404,9 @@ esp_err_t s3w_lvgl_port_init(const s3w_lvgl_port_cfg_t *cfg)
     ESP_RETURN_ON_ERROR(s3w_task_create(&task, NULL), TAG, "ui task");
     s_port.thread_check = true;
 
-    ESP_LOGI(TAG, "LVGL %d.%d.%d, %ux%u, %s, 2 x %u B internal DMA", LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR,
-             LVGL_VERSION_PATCH, cfg->hres, cfg->vres,
-             RENDER_MODE_NAME, (unsigned)buf_bytes);
+    ESP_LOGI(TAG, "LVGL %d.%d.%d, %ux%u, %s, %s x %u B internal DMA", LVGL_VERSION_MAJOR,
+             LVGL_VERSION_MINOR, LVGL_VERSION_PATCH, cfg->hres, cfg->vres, RENDER_MODE_NAME,
+             single ? "1" : "2", (unsigned)buf_bytes);
     return ESP_OK;
 }
 
