@@ -10,7 +10,7 @@ execute_process(
             "$ENV{IDF_PATH}" "${CMAKE_BINARY_DIR}/driver/esp_wifi"
     COMMAND_ERROR_IS_FATAL ANY)
 set(EXTRA_COMPONENT_DIRS "${CMAKE_BINARY_DIR}/driver/esp_wifi")
-set(COMPONENTS main)
+set(COMPONENTS main esp_psram)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(tailswatch_sender)
 
