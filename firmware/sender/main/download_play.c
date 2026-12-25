@@ -258,6 +258,7 @@ static void program_block(uint16_t number)
 {
     uint8_t data[CHUNK + 8] = {4, 0, 0};
     put16(data + 3, number);
+    ESP_LOGI(DLP_TAG, "program tx block=%u/%u", number, station_blocks);
     if (!number) {
         memcpy(data + 5, assets.station, 0x160);
         data[5 + 0x160] = port_sequence++;
@@ -539,12 +540,19 @@ void dlp_receive(const uint8_t *frame, size_t length, uint64_t now,
         change_state(DLP_SIGNATURE_WAIT, now);
     } else if (state == DLP_PROGRAM && type == 9 && reply_length >= 7) {
         // Nintendo's port-1 reply carries received count followed by next wanted.
+        ESP_LOGI(DLP_TAG, "program reply type=9 len=%u received=%u wanted=%u raw=%02x%02x%02x%02x%02x%02x%02x",
+                 (unsigned)reply_length, get16(reply + 3), get16(reply + 5),
+                 reply[0], reply[1], reply[2], reply[3], reply[4], reply[5], reply[6]);
         uint16_t wanted = get16(reply + 5);
         if (wanted <= station_blocks) {
             packet = wanted;
             position = wanted;
+        } else {
+            ESP_LOGW(DLP_TAG, "program wanted terminal block %u after %u blocks",
+                     wanted, station_blocks);
         }
     } else if (state == DLP_PROGRAM && type == 10) {
+        ESP_LOGI(DLP_TAG, "program complete type=10; entering boot handshake");
         change_state(DLP_BOOT, now);
     } else if (state == DLP_BOOT && type == 11) {
         change_state(DLP_MENU_WAIT, now);
