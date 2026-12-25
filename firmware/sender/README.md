@@ -24,6 +24,6 @@ source ../../esp-idf-5.5.1/export.sh
 idf.py -C sender -B build-sender build
 ```
 
-The sender image is placed in the `sender_app` partition at `0xC30000`. Because
+The sender image is placed in the `sender_app` OTA slot at `0xC30000`. Because
 that partition is new, the first installation must use the merged Web Serial
 image; ordinary app-only OTA updates are safe after that full installation.

@@ -20,6 +20,8 @@ static const screen_def_t s_screen;
 typedef struct {
     lv_obj_t *list;
     lv_obj_t *status;
+    lv_obj_t *start;
+    char selected[128];
 } homebrew_screen_t;
 
 static bool nds_name(const char *name)
@@ -59,7 +61,7 @@ static esp_err_t start_sender(void)
     nvs_close(nvs);
     if (err != ESP_OK) return err;
     const esp_partition_t *sender = esp_partition_find_first(
-        ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, "sender_app");
+        ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_2, "sender_app");
     if (!sender) return ESP_ERR_NOT_FOUND;
     return esp_ota_set_boot_partition(sender);
 }
@@ -72,10 +74,19 @@ static void sender_clicked(lv_event_t *event)
         lv_label_set_text(s->status, "Insert an SD card with /homebrew/*.nds");
         return;
     }
-    esp_err_t err = copy_selected(name);
+    snprintf(s->selected, sizeof s->selected, "%s", name);
+    lv_label_set_text_fmt(s->status, "Selected: %s\nPress Enter GBA mode to start", s->selected);
+    lv_obj_remove_state(s->start, LV_STATE_DISABLED);
+}
+
+static void start_clicked(lv_event_t *event)
+{
+    homebrew_screen_t *s = lv_event_get_user_data(event);
+    if (!s->selected[0]) return;
+    esp_err_t err = copy_selected(s->selected);
     if (err == ESP_OK) err = start_sender();
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "cannot start %s: %s", name, esp_err_to_name(err));
+        ESP_LOGE(TAG, "cannot start %s: %s", s->selected, esp_err_to_name(err));
         ui_toast_show(esp_err_to_name(err), 0);
         return;
     }
@@ -122,6 +133,9 @@ static void create(ui_screen_t *screen, lv_obj_t *root, const void *args)
     lv_obj_set_width(s->status, LV_PCT(100));
     lv_label_set_long_mode(s->status, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_color(s->status, ui_color(UI_COLOR_TEXT_DIM), 0);
+    s->start = s3w_button_create(s->list, S3W_BUTTON_PRIMARY, "Enter GBA mode");
+    lv_obj_add_state(s->start, LV_STATE_DISABLED);
+    lv_obj_add_event_cb(s->start, start_clicked, LV_EVENT_CLICKED, s);
     ui_screen_timer_create(screen, refresh, 250, s);
 }
 

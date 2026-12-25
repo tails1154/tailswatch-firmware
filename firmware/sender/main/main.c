@@ -9,6 +9,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "driver/gpio.h"
 #include "esp_event.h"
 #include "esp_idf_version.h"
 #include "esp_log.h"
@@ -46,6 +47,7 @@ static uint8_t *s_assets_blob;
 static size_t s_assets_blob_len;
 static uint8_t *s_homebrew;
 static size_t s_homebrew_len;
+static void return_to_watch(void);
 static const char *state_name(int state)
 {
     static const char *names[] = {"waiting", "username", "signature", "signature-wait",
@@ -323,6 +325,23 @@ static bool mount_sd(void)
     return esp_vfs_fat_sdspi_mount("/sd", &host, &slot, &mount, &s_sd_card) == ESP_OK;
 }
 
+static void configure_exit_button(void)
+{
+    const gpio_config_t config = {
+        .pin_bit_mask = 1ULL << BSP_PIN_BTN_BOOT,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    ESP_ERROR_CHECK(gpio_config(&config));
+}
+
+static bool exit_button_pressed(void)
+{
+    return gpio_get_level(BSP_PIN_BTN_BOOT) == BSP_BTN_BOOT_ACTIVE_LVL;
+}
+
 static bool load_assets(dlp_assets_t *assets)
 {
     if (!read_file("/sd/homebrew/assets.bin", &s_assets_blob, &s_assets_blob_len, 2 * 1024 * 1024)) return false;
@@ -385,8 +404,10 @@ void app_main(void)
         nvs_result = nvs_flash_init();
     }
     ESP_ERROR_CHECK(nvs_result);
+    configure_exit_button();
     if (!mount_sd()) {
         ESP_LOGE(TAG, "SD mount failed; expected /homebrew/assets.bin and selected.nds");
+        return_to_watch();
         return;
     }
     ESP_LOGI(TAG, "NVS ready; initializing network and Wi-Fi");
@@ -409,6 +430,7 @@ void app_main(void)
     if (!load_assets(&assets) ||
         !dlp_init(&assets, host_mac, stream, transmit, station_transmit_ready)) {
         ESP_LOGE(TAG, "Invalid embedded distribution assets");
+        return_to_watch();
         return;
     }
     ESP_LOGI(TAG, "Assets OK: client=%u menu=%u GBARunner3=%u bytes; host=" MACSTR " stream=%04x",
@@ -445,6 +467,10 @@ void app_main(void)
     int64_t report_at = 0;
     bool returned = false;
     for (;;) {
+        if (exit_button_pressed()) {
+            ESP_LOGW(TAG, "BOOT pressed; leaving temporary GBA/DS Download Play mode");
+            return_to_watch();
+        }
         connection_event_t connection;
         while (xQueueReceive(connection_events, &connection, 0) == pdTRUE) {
             uint64_t now = esp_timer_get_time();

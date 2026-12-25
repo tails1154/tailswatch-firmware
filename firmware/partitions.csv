@@ -8,5 +8,5 @@ nvs_keys,  data, nvs_keys, 0x12000,   0x1000
 ota_0,     app,  ota_0,    0x20000,   0x600000
 ota_1,     app,  ota_1,    0x620000,  0x600000
 coredump,  data, coredump, 0xC20000,  0x10000
-sender_app,app,  factory,  0xC30000,  0x400000
+sender_app,app,  ota_2,    0xC30000,  0x400000
 storage,   data, littlefs, 0x1030000, 0xFD0000
