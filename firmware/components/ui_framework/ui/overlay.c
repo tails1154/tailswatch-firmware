@@ -216,6 +216,7 @@ uint32_t ui_banner_show(const ui_banner_t *banner)
     lv_obj_align(b, LV_ALIGN_TOP_MID, 0, TOP_Y);
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(b, banner_click_cb, LV_EVENT_CLICKED, NULL);
+    s3w_add_selection_sound(b);
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(b, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
@@ -357,6 +358,7 @@ static lv_obj_t *alert_button(lv_obj_t *parent, const char *text, lv_color_t bg,
     lv_obj_t *btn = lv_button_create(parent);
     lv_obj_set_width(btn, ALERT_BTN_W);
     lv_obj_set_style_bg_color(btn, bg, 0);
+    s3w_add_selection_sound(btn);
     lv_obj_add_event_cb(btn, alert_btn_cb, LV_EVENT_CLICKED, (void *)(intptr_t)index);
     lv_obj_t *label = lv_label_create(btn);
     lv_label_set_text(label, text);
@@ -395,7 +397,20 @@ static void alert_build(void)
     lv_obj_set_style_text_font(title, UI_FONT_TITLE, 0);
     lv_obj_set_style_text_color(title, ui_color(UI_COLOR_TEXT), 0);
     if (s_cur.body) {
-        lv_obj_t *body = lv_label_create(a);
+        // Keep the title and action buttons reachable while allowing long remote
+        // notifications to be read with a vertical swipe.
+        lv_obj_t *body_scroll = lv_obj_create(a);
+        lv_obj_remove_style_all(body_scroll);
+        lv_obj_set_width(body_scroll, LV_PCT(100));
+        lv_obj_set_height(body_scroll, LV_SIZE_CONTENT);
+        lv_obj_set_flex_grow(body_scroll, 1);
+        lv_obj_set_scroll_dir(body_scroll, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(body_scroll, LV_SCROLLBAR_MODE_OFF);
+        lv_obj_set_style_pad_all(body_scroll, 0, 0);
+        lv_obj_add_flag(body_scroll, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        s3w_add_scroll_sound(body_scroll);
+
+        lv_obj_t *body = lv_label_create(body_scroll);
         lv_label_set_text(body, s_cur.body);
         lv_obj_set_width(body, LV_PCT(100));
         lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);

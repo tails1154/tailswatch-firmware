@@ -246,7 +246,7 @@ TEST(AudioMix, CodecVolumeIsLoudestVoiceAndOthersScaleDown)
     EXPECT_EQ(mix_render(&both, b, kChunk), 20);
 }
 
-TEST(AudioMix, SameSoundRestartsInsteadOfStacking)
+TEST(AudioMix, SameOneShotDoesNotCutOffOrRestart)
 {
     mix_t m;
     mix_init(&m);
@@ -258,7 +258,7 @@ TEST(AudioMix, SameSoundRestartsInsteadOfStacking)
         used += v.active;
     }
     EXPECT_EQ(used, 1);
-    EXPECT_EQ(m.v[0].note, 0);
+    EXPECT_EQ(m.v[0].note, 1); // the 90 ms opening note has already completed
 }
 
 TEST(AudioMix, FullMixerDropsNewSound)

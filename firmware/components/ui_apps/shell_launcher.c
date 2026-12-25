@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "shell_priv.h"
+#include "svc_audio.h"
 #include "ui_theme.h"
 #include "ui_widgets.h"
 
@@ -56,6 +57,15 @@ void shell_launcher_set_listener(void (*cb)(bool grid, void *ctx), void *ctx)
 static void app_clicked(lv_event_t *e)
 {
     shell_app_open(lv_event_get_user_data(e));
+}
+
+static void grid_app_clicked(lv_event_t *e)
+{
+    const shell_app_t *app = lv_event_get_user_data(e);
+    if (app != NULL && strcmp(app->id, "assistant") != 0) {
+        (void)svc_audio_play(SND_CLICK);
+    }
+    shell_app_open(app);
 }
 
 static void remove_answer(bool confirmed, void *ctx)
@@ -173,7 +183,7 @@ static void build_grid(lv_obj_t *list)
             lv_obj_add_flag(icon, LV_OBJ_FLAG_CLICKABLE);
             const int32_t x = cx + (2 * c - (cols - 1)) * HEX_PITCH_X / 2;
             lv_obj_set_pos(icon, x - HEX_D / 2, (int32_t)r * HEX_PITCH_Y);
-            lv_obj_add_event_cb(icon, app_clicked, LV_EVENT_CLICKED, (void *)app);
+            lv_obj_add_event_cb(icon, grid_app_clicked, LV_EVENT_CLICKED, (void *)app);
             if (app->remove) {
                 lv_obj_add_event_cb(icon, app_long_pressed, LV_EVENT_LONG_PRESSED, (void *)app);
             }

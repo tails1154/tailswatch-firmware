@@ -33,6 +33,7 @@ static uint16_t station_blocks;
 // client has answered it. The same variables serve the menu and the game.
 static bool got_reply, menu_sent, menu_end, game_pre;
 static unsigned menu_phase, menu_idle, sends_ok, reply_logs, length_bursts;
+static unsigned program_reply_logs, program_attempts, program_filter_logs;
 static uint64_t phase_since;
 static uint64_t game_chunk_first_send;
 static unsigned game_advance_deferrals, game_send_rejections;
@@ -258,7 +259,9 @@ static void program_block(uint16_t number)
 {
     uint8_t data[CHUNK + 8] = {4, 0, 0};
     put16(data + 3, number);
-    ESP_LOGI(DLP_TAG, "program tx block=%u/%u", number, station_blocks);
+    if ((program_attempts++ % 10u) == 0)
+        ESP_LOGI(DLP_TAG, "program tx block=%u/%u attempt=%u", number, station_blocks,
+                 program_attempts);
     if (!number) {
         memcpy(data + 5, assets.station, 0x160);
         data[5 + 0x160] = port_sequence++;
@@ -384,6 +387,9 @@ void dlp_associate(const uint8_t peer[6], uint64_t now)
     packet = 0;
     position = 0;
     tail_write = tail_count = 0;
+    program_reply_logs = 0;
+    program_attempts = 0;
+    program_filter_logs = 0;
     last_reply = now;
     change_state(DLP_USERNAME, now);
 }
@@ -419,6 +425,20 @@ void dlp_disconnect(const uint8_t peer[6], uint64_t now)
 void dlp_receive(const uint8_t *frame, size_t length, uint64_t now,
                  uint32_t radio_rx_us, uint16_t radio_command)
 {
+    // Keep this bounded: during PROGRAM the useful failure mode is often a
+    // client frame rejected before the normal reply parser.  Log enough of
+    // the 802.11 header to distinguish no RX, wrong source, control subtype,
+    // and malformed payload without flooding the serial console.
+    if (state == DLP_PROGRAM && program_filter_logs < 32 && frame && length >= 16) {
+        uint16_t raw_control = get16(frame);
+        ESP_LOGI(DLP_TAG,
+                 "program prefilter len=%u raw_control=%04x masked=%04x src=%02x:%02x:%02x:%02x:%02x:%02x client=%02x:%02x:%02x:%02x:%02x:%02x assoc=%u radio_cmd=%u",
+                 (unsigned)length, raw_control, raw_control & 0x03FC,
+                 frame[10], frame[11], frame[12], frame[13], frame[14], frame[15],
+                 client[0], client[1], client[2], client[3], client[4], client[5],
+                 associated, radio_command);
+        ++program_filter_logs;
+    }
     if (length < 26 || memcmp(frame + 10, client, 6) || !associated) return;
     uint16_t control = get16(frame) & 0x03FC;
     if (control != 0x0118 && control != 0x0158) return;
@@ -426,6 +446,13 @@ void dlp_receive(const uint8_t *frame, size_t length, uint64_t now,
     size_t reply_length = length - 24;
     unsigned port = reply[1] & 15;
     if (reply[0] * 2u + 2u > reply_length) return;
+    if (state == DLP_PROGRAM && program_reply_logs < 24) {
+        ESP_LOGI(DLP_TAG, "program raw reply port=%u type=%u len=%u bytes=%02x%02x%02x%02x%02x%02x%02x%02x",
+                 port, reply[2], (unsigned)reply_length,
+                 reply[0], reply[1], reply[2], reply[3], reply[4], reply[5],
+                 reply[6], reply[7]);
+        ++program_reply_logs;
+    }
     if (state == DLP_GAME_DATA && position + 2048 >= assets.game_length) {
         unsigned slot = tail_write++ % 32;
         size_t shown = reply_length < sizeof(tail_replies[0])
@@ -568,7 +595,8 @@ void dlp_tick(uint64_t now)
     }
     if (!associated || now - last_command <
         (state == DLP_MENU_DATA ? 8000u :
-         state == DLP_GAME_DATA ? 4000u : 6000u)) return;
+         state == DLP_GAME_DATA ? 4000u :
+         state == DLP_PROGRAM ? 50000u : 6000u)) return;
     if (now - last_reply > 15000000) {
         associated = false;
         change_state(DLP_WAITING, now);

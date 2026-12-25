@@ -7,6 +7,7 @@
 #include "ui_screens.h"
 #include "ui_theme.h"
 #include "ui_widgets.h"
+#include "svc_audio.h"
 
 typedef struct {
     ui_power_menu_args_t args;
@@ -15,6 +16,11 @@ typedef struct {
 
 static void act(power_menu_t *m, ui_power_action_t action)
 {
+    if (action == UI_POWER_ACTION_RESTART) {
+        (void)svc_audio_play(SND_REBOOT);
+    } else if (action == UI_POWER_ACTION_OFF) {
+        (void)svc_audio_play(SND_SHUTDOWN);
+    }
     if (m->args.on_action) {
         m->args.on_action(action, m->args.ctx);
     } else {

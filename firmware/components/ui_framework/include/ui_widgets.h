@@ -46,6 +46,15 @@ typedef enum {
 /** Pill button, at least 64 px high. Listen for LV_EVENT_CLICKED. */
 lv_obj_t *s3w_button_create(lv_obj_t *parent, s3w_button_kind_t kind, const char *text);
 
+/** Add the standard selection sound to a custom tappable widget. */
+void s3w_add_selection_sound(lv_obj_t *obj);
+/** Add the standard sound when a widget's value is changed. */
+void s3w_add_value_sound(lv_obj_t *obj);
+/** Add the standard sound when a drag/press interaction is released. */
+void s3w_add_release_sound(lv_obj_t *obj);
+/** Add the standard sound at the beginning and end of a vertical scroll. */
+void s3w_add_scroll_sound(lv_obj_t *obj);
+
 /** Rounded surface card sized to content, full width in a list. */
 lv_obj_t *s3w_card_create(lv_obj_t *parent);
 

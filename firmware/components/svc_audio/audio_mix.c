@@ -23,6 +23,8 @@ typedef struct {
 static const note_t k_click[] = {{1800, 12}};
 static const note_t k_notify[] = {{988, 90}, {0, 40}, {1319, 140}};
 static const note_t k_success[] = {{784, 80}, {1047, 80}, {1319, 140}};
+static const note_t k_startup[] = {{523, 70}, {659, 70}, {784, 180}};
+static const note_t k_assistant[] = {{784, 45}, {988, 45}, {1319, 120}};
 static const note_t k_charging[] = {{659, 70}, {880, 110}};
 static const note_t k_low[] = {{660, 120}, {0, 80}, {660, 120}};
 // Alarm: 4 beeps (on 100, off 100) then a pause: 1400 ms. Timer: 2 beeps (150/100), 1000 ms.
@@ -32,6 +34,9 @@ static const note_t k_timer[] = {{880, 150}, {0, 100}, {880, 150}, {0, 100}, {0,
 // Find: two rising C-E-G chirps then a pause: 1500 ms (unlike the alarm, so it is recognisable).
 static const note_t k_find[] = {{1047, 120}, {1319, 120}, {1568, 160}, {0, 100},
                                 {1047, 120}, {1319, 120}, {1568, 160}, {0, 600}};
+static const note_t k_back[] = {{520, 35}, {0, 18}, {390, 45}};
+static const note_t k_reboot[] = {{440, 70}, {660, 70}, {880, 120}};
+static const note_t k_shutdown[] = {{880, 80}, {660, 80}, {440, 160}};
 
 // Ring: two 400 ms trills (E6/G#6 every 50 ms, like a desk phone) then a pause: 2000 ms.
 static const note_t k_ring[] = {{1319, 50}, {1661, 50}, {1319, 50}, {1661, 50}, {1319, 50}, {1661, 50},
@@ -39,15 +44,22 @@ static const note_t k_ring[] = {{1319, 50}, {1661, 50}, {1319, 50}, {1661, 50}, 
                                 {1661, 50}, {1319, 50}, {1661, 50}, {1319, 50}, {1661, 50}, {0, 1000}};
 
 static const sound_t k_sounds[SND_COUNT] = {
-    [SND_CLICK] = {"click", SND_CAT_SYSTEM, false, 6000, k_click, N(k_click)},
+    [SND_CLICK] = {"click", SND_CAT_SYSTEM, false, 14000, k_click, N(k_click)},
     [SND_NOTIFY] = {"notify", SND_CAT_SYSTEM, false, 12000, k_notify, N(k_notify)},
     [SND_SUCCESS] = {"success", SND_CAT_SYSTEM, false, 10000, k_success, N(k_success)},
+    // Boot feedback should be clearly audible like the charging chime, even though its
+    // lower opening note has less perceived loudness on the small speaker.
+    [SND_STARTUP] = {"startup", SND_CAT_SYSTEM, false, 14000, k_startup, N(k_startup)},
+    [SND_ASSISTANT] = {"assistant", SND_CAT_SYSTEM, false, 16000, k_assistant, N(k_assistant)},
     [SND_CHARGING] = {"charging", SND_CAT_SYSTEM, false, 10000, k_charging, N(k_charging)},
     [SND_LOW_BATTERY] = {"lowbat", SND_CAT_SYSTEM, false, 12000, k_low, N(k_low)},
     [SND_ALARM] = {"alarm", SND_CAT_ALARM, true, 14000, k_alarm, N(k_alarm)},
     [SND_TIMER] = {"timer", SND_CAT_ALARM, true, 14000, k_timer, N(k_timer)},
     [SND_FIND] = {"find", SND_CAT_FIND, true, 14000, k_find, N(k_find)},
     [SND_RING] = {"ring", SND_CAT_SYSTEM, true, 12000, k_ring, N(k_ring)},
+    [SND_BACK] = {"back", SND_CAT_SYSTEM, false, 10500, k_back, N(k_back)},
+    [SND_REBOOT] = {"reboot", SND_CAT_SYSTEM, false, 12500, k_reboot, N(k_reboot)},
+    [SND_SHUTDOWN] = {"shutdown", SND_CAT_SYSTEM, false, 12500, k_shutdown, N(k_shutdown)},
     // Mini apps: the note is the voice's own (tone_hz, tone_ms); the stream has no notes.
     [SND_APP_TONE] = {"apptone", SND_CAT_MEDIA, false, 12000, NULL, 1},
     [SND_APP_STREAM] = {"appstream", SND_CAT_MEDIA, false, 0, NULL, 0},
@@ -130,7 +142,10 @@ static note_t voice_note(const mix_voice_t *v)
 
 static void note_begin(mix_voice_t *v)
 {
-    v->note_len = v->note_left = (uint32_t)voice_note(v).ms * (MIX_RATE / 1000);
+    // Round at the sample boundary so a future non-integer sample-rate conversion cannot
+    // make a one-shot end early. At the current 16 kHz rate this remains exact.
+    const uint32_t frames = ((uint64_t)voice_note(v).ms * MIX_RATE + 500) / 1000;
+    v->note_len = v->note_left = frames ? frames : 1;
     v->phase = 0;
 }
 
@@ -153,6 +168,14 @@ bool mix_start(mix_t *m, snd_id_t id, int volume, uint32_t ramp_ms)
 {
     if (id >= SND_COUNT || id == SND_APP_TONE || id == SND_APP_STREAM || volume <= 0) {
         return false;
+    }
+    // Do not restart an active one-shot from sample zero. Rapid taps, notifications, or
+    // overlapping UI callbacks otherwise cut the first effect short and make timing feel
+    // inconsistent. Looping sounds retain their explicit restart behavior.
+    for (int i = 0; i < MIX_VOICES; i++) {
+        if (m->v[i].active && m->v[i].id == id && !snd_loops(id)) {
+            return true;
+        }
     }
     mix_voice_t *slot = voice_for(m, id);
     if (!slot) {

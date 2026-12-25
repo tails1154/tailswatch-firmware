@@ -24,7 +24,11 @@ set(S3W_SHELL_SRCS
     ${CMAKE_CURRENT_LIST_DIR}/weather_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/update_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/ai_apps.c
-    ${CMAKE_CURRENT_LIST_DIR}/homebrew_apps.c
+    ${CMAKE_CURRENT_LIST_DIR}/gameboy_apps.c
+    ${CMAKE_CURRENT_LIST_DIR}/calculator_apps.c
+    ${CMAKE_CURRENT_LIST_DIR}/pong_apps.c
+    ${CMAKE_CURRENT_LIST_DIR}/doom_port.c
+    ${CMAKE_CURRENT_LIST_DIR}/doom_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/stopwatch.c
     ${CMAKE_CURRENT_LIST_DIR}/world_clock.c)
 

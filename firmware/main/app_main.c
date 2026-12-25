@@ -289,7 +289,9 @@ static void on_input_action(void *ctx, esp_event_base_t base, int32_t id, const 
 #endif
         break;
     case SVC_INPUT_ACTION_AI:
-        ui_nav_push_id("assistant", NULL);
+        // Use the same app-opening path as the launcher so the Assistant hotkey
+        // gets the exact same opening sound and lifecycle handling.
+        shell_app_open(shell_app_find("assistant"));
         break;
     case SVC_INPUT_ACTION_SOS:
         ui_toast_show("SOS", 2000);
@@ -664,8 +666,10 @@ static esp_err_t sa_action(settings_action_t action, void *ctx)
     (void)ctx;
     switch (action) {
     case SETTINGS_ACT_RESTART:
+        (void)svc_audio_play(SND_REBOOT);
         return svc_power_restart();
     case SETTINGS_ACT_POWER_OFF:
+        (void)svc_audio_play(SND_SHUTDOWN);
         return svc_power_shutdown();
     case SETTINGS_ACT_FACTORY_RESET: {
         // Settings only for now; bonds and the storage partition join with F19.
@@ -1066,4 +1070,8 @@ void app_main(void)
             lv_unlock();
         }
     }
+
+    // Play only after the home UI is ready. The system-sound policy still
+    // applies, so Silent/DND/theater mode do not unexpectedly make noise.
+    svc_audio_play(SND_STARTUP);
 }

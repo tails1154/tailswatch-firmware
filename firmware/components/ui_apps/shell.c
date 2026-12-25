@@ -12,7 +12,11 @@
 #include "weather_apps.h"
 #include "update_apps.h"
 #include "ai_apps.h"
-#include "homebrew_apps.h"
+#include "gameboy_apps.h"
+#include "calculator_apps.h"
+#include "pong_apps.h"
+#include "doom_apps.h"
+#include "svc_audio.h"
 #include "svc_wifi.h"
 #include "shell_priv.h"
 #if S3W_EDITION_PRO
@@ -41,7 +45,10 @@ static const shell_app_t SYSTEM_APPS[] = {
     {"weather", "Weather", "\xEF\x86\x85" /* sun */, 0x40C8E0, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"system_update", "System update", LV_SYMBOL_REFRESH, 0x3D8BFF, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"assistant", "Assistant", LV_SYMBOL_AUDIO, 0xBF5AF2, SHELL_APP_SYSTEM, NULL, NULL, NULL},
-    {"homebrew_sender", "Homebrew Sender", LV_SYMBOL_SD_CARD, 0x30D158, SHELL_APP_SYSTEM, NULL, NULL, NULL},
+    {"gameboy", "Game Boy", LV_SYMBOL_PLAY, 0x8BAC0F, SHELL_APP_SYSTEM, NULL, NULL, NULL},
+    {"calculator", "Calculator", LV_SYMBOL_PLUS, 0x315F9B, SHELL_APP_SYSTEM, NULL, NULL, NULL},
+    {"pong", "Pong", LV_SYMBOL_PLAY, 0x40C8E0, SHELL_APP_SYSTEM, NULL, NULL, NULL},
+    {"doom", "Doom", LV_SYMBOL_PLAY, 0xB51E3B, SHELL_APP_SYSTEM, NULL, NULL, NULL},
 #if S3W_EDITION_PRO
     {"heart_rate", "Heart rate", LV_SYMBOL_PLUS, UI_COLOR_DANGER, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"media", "Media", LV_SYMBOL_AUDIO, 0xBF5AF2, SHELL_APP_SYSTEM, NULL, NULL, NULL},
@@ -150,7 +157,10 @@ void shell_init(void)
     weather_apps_init();  // Weather app and weather data model (P6-02)
     update_apps_init();   // HTTPS system updater
     ai_apps_init();       // 1154codex assistant and microphone dictation
-    homebrew_apps_init(); // SD-card .nds sender with a dedicated radio partition
+    gameboy_apps_init();  // Touch Game Boy DMG emulator
+    calculator_apps_init();
+    pong_apps_init();      // Touch Pong game
+    doom_apps_init();      // SD-card Doom / FreeDoom engine
 #if S3W_EDITION_PRO
     find_apps_init();     // Find phone (P4-08)
     flashlight_apps_init(); // Flashlight (P8-15)
@@ -256,6 +266,9 @@ void shell_app_open(const shell_app_t *app)
 {
     if (app == NULL) {
         return;
+    }
+    if (strcmp(app->id, "assistant") == 0) {
+        (void)svc_audio_play(SND_ASSISTANT);
     }
 #if S3W_EDITION_PRO
     if (s_pro_locked && shell_is_pro_screen(app->id)) {

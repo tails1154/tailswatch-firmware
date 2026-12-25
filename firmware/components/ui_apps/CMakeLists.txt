@@ -8,6 +8,11 @@
 # P6-03); svc_call: only its pure call_state.h (Calls, P6-04); svc_ha: only its pure ha_model.h
 # (Home, P9-05); svc_memo: only its pure memo_store.h (Voice memos, P7-01).
 include(${CMAKE_CURRENT_LIST_DIR}/sources.cmake)
+file(GLOB S3W_DOOM_SRCS
+     "${CMAKE_CURRENT_LIST_DIR}/third_party/doomgeneric/*.c")
+list(FILTER S3W_DOOM_SRCS EXCLUDE REGEX
+     "(doomgeneric_(allegro|emscripten|linuxvt|sdl|soso|sosox|win|xlib)|i_input)\\.c$")
+list(APPEND S3W_SHELL_SRCS ${S3W_DOOM_SRCS})
 # Pro-only screens (docs/10 §3). REQUIRES cannot depend on the configuration (IDF), so the
 # svc_* below stay listed in both editions; only their pure headers are used.
 if(CONFIG_S3W_EDITION_PRO)
@@ -16,6 +21,13 @@ endif()
 
 idf_component_register(SRCS ${S3W_SHELL_SRCS}
                        INCLUDE_DIRS "include"
-                       PRIV_INCLUDE_DIRS "."
-                       REQUIRES lvgl ui_framework svc_alarm svc_power svc_notify svc_media svc_weather svc_calendar svc_call svc_ha svc_memo svc_wifi svc_settings sys_core drv_audio esp_http_client json bsp_s3w
+                       PRIV_INCLUDE_DIRS "." "third_party" "third_party/doomgeneric"
+                       REQUIRES lvgl ui_framework svc_alarm svc_power svc_notify svc_media svc_weather svc_calendar svc_call svc_ha svc_memo svc_wifi svc_settings svc_audio sys_core drv_audio esp_http_client json bsp_s3w
                        PRIV_REQUIRES watchfaces svc_time svc_activity mbedtls app_update nvs_flash)
+
+target_compile_definitions(${COMPONENT_LIB} PRIVATE DOOMGENERIC_RESX=320 DOOMGENERIC_RESY=200)
+target_compile_options(${COMPONENT_LIB} PRIVATE
+                       -Wno-error=unused-but-set-parameter
+                       -Wno-error=format-truncation
+                       -Wno-error=unused-const-variable
+                       -Wno-error=dangling-pointer)

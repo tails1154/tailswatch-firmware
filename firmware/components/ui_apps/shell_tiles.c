@@ -10,6 +10,7 @@
 
 #include "s3w_edition.h"
 #include "shell_priv.h"
+#include "svc_audio.h"
 #if S3W_EDITION_PRO
 #include "media_apps.h"
 #include "weather_apps.h"
@@ -223,10 +224,13 @@ static void tiles_gesture(lv_event_t *e)
     // A swipe never ends in a tap on the tile.
     lv_indev_wait_release(indev);
     if (dir == LV_DIR_LEFT && st->index + 1u < TILE_N) {
+        (void)svc_audio_tone(620, 14, 60);
         show(st, st->index + 1, true);
     } else if (dir == LV_DIR_RIGHT && st->index > 0) {
+        (void)svc_audio_tone(420, 12, 50);
         show(st, st->index - 1, true);
     } else if (dir == LV_DIR_RIGHT) {
+        (void)svc_audio_tone(420, 12, 50);
         ui_nav_back(); // right of the first tile is the face
     }
 }
@@ -234,6 +238,9 @@ static void tiles_gesture(lv_event_t *e)
 static void tile_clicked(lv_event_t *e)
 {
     const tile_def_t *def = lv_event_get_user_data(e);
+    if (strcmp(def->app, "assistant") != 0) {
+        (void)svc_audio_play(SND_CLICK);
+    }
     shell_app_open(shell_app_find(def->app));
 }
 

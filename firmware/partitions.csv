@@ -1,5 +1,6 @@
-# S3Wear partition table, 32 MB flash. The sender_app slot is deliberately
-# separate because DS Download Play requires a patched raw-802.11 driver.
+# S3Wear partition table, 32 MB flash. The reserved radio slot is retained at
+# its old address so removing the sender from the normal watch image does not
+# relocate or erase user storage. It is not mounted or booted by the watch.
 # Name,    Type, SubType,  Offset,    Size
 nvs,       data, nvs,      0x9000,    0x6000
 otadata,   data, ota,      0xF000,    0x2000

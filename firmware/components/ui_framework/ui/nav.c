@@ -5,6 +5,7 @@
 
 #include "ui_internal.h"
 #include "ui_theme.h"
+#include "svc_audio.h"
 
 #define SCREEN_TIMERS     4
 #define REGISTRY_MAX      64 // screen ids (ui_nav_register); 33 in use after P6-01, more come with Phase 6-8
@@ -644,13 +645,19 @@ bool ui_nav_pop(void)
 bool ui_nav_back(void)
 {
     if (ui_alert_handle_back()) {
+        (void)svc_audio_play(SND_BACK);
         return true;
     }
     ui_screen_t *top = ui_nav_top();
     if (top && top->def->on_back && top->def->on_back(top)) {
+        (void)svc_audio_play(SND_BACK);
         return true;
     }
-    return ui_nav_pop();
+    const bool popped = ui_nav_pop();
+    if (popped) {
+        (void)svc_audio_play(SND_BACK);
+    }
+    return popped;
 }
 
 void ui_nav_home(void)

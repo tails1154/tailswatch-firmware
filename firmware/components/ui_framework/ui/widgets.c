@@ -6,6 +6,7 @@
 
 #include "ui_nav.h"
 #include "ui_theme.h"
+#include "svc_audio.h"
 
 #define ROW_MIN_H       88
 #define LIST_PAD_BOTTOM 64 // keep the last row above the rounded bottom corners
@@ -17,6 +18,66 @@ static lv_style_t s_list;
 static lv_style_t s_row;
 static lv_style_t s_row_pressed;
 static lv_style_t s_transp;
+
+static void selection_sound(lv_event_t *event)
+{
+    if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
+        (void)svc_audio_play(SND_CLICK);
+    }
+}
+
+static void value_sound(lv_event_t *event)
+{
+    if (lv_event_get_code(event) == LV_EVENT_VALUE_CHANGED) {
+        (void)svc_audio_play(SND_CLICK);
+    }
+}
+
+static void release_sound(lv_event_t *event)
+{
+    if (lv_event_get_code(event) == LV_EVENT_RELEASED) {
+        (void)svc_audio_play(SND_CLICK);
+    }
+}
+
+void s3w_add_selection_sound(lv_obj_t *obj)
+{
+    if (obj) {
+        lv_obj_add_event_cb(obj, selection_sound, LV_EVENT_CLICKED, NULL);
+    }
+}
+
+void s3w_add_value_sound(lv_obj_t *obj)
+{
+    if (obj) {
+        lv_obj_add_event_cb(obj, value_sound, LV_EVENT_VALUE_CHANGED, NULL);
+    }
+}
+
+void s3w_add_release_sound(lv_obj_t *obj)
+{
+    if (obj) {
+        lv_obj_add_event_cb(obj, release_sound, LV_EVENT_RELEASED, NULL);
+    }
+}
+
+static void scroll_sound(lv_event_t *event)
+{
+    const lv_event_code_t code = lv_event_get_code(event);
+    if (code == LV_EVENT_SCROLL_BEGIN) {
+            (void)svc_audio_tone(620, 14, 60);
+    } else if (code == LV_EVENT_SCROLL_END) {
+            (void)svc_audio_tone(420, 12, 50);
+    }
+}
+
+void s3w_add_scroll_sound(lv_obj_t *obj)
+{
+    if (obj) {
+        lv_obj_add_event_cb(obj, scroll_sound, LV_EVENT_SCROLL_BEGIN, NULL);
+        lv_obj_add_event_cb(obj, scroll_sound, LV_EVENT_SCROLL_END, NULL);
+    }
+}
 
 static void styles_init(void)
 {
@@ -96,6 +157,7 @@ lv_obj_t *s3w_list_create(lv_obj_t *parent)
     lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    s3w_add_scroll_sound(list);
     // Stays clickable: a drag that starts between rows must still find the list.
     return list;
 }
@@ -118,6 +180,7 @@ static lv_obj_t *row_base(lv_obj_t *list)
     lv_obj_add_style(row, &s_row_pressed, LV_STATE_PRESSED);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    s3w_add_selection_sound(row);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     return row;
@@ -225,6 +288,7 @@ lv_obj_t *s3w_slider_row(lv_obj_t *list, const char *title, int32_t min, int32_t
     lv_slider_set_value(slider, value, LV_ANIM_OFF);
     lv_obj_add_event_cb(slider, slider_row_event, LV_EVENT_VALUE_CHANGED, r);
     lv_obj_add_event_cb(slider, slider_row_event, LV_EVENT_DELETE, r);
+    s3w_add_release_sound(slider);
     slider_row_update(slider, r);
     return slider;
 }
@@ -243,6 +307,7 @@ lv_obj_t *s3w_button_create(lv_obj_t *parent, s3w_button_kind_t kind, const char
     }
     lv_obj_t *l = label(btn, text, UI_FONT_BODY, UI_COLOR_TEXT);
     lv_obj_center(l);
+    s3w_add_selection_sound(btn);
     return btn;
 }
 
@@ -417,6 +482,7 @@ lv_obj_t *s3w_picker_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t 
     lv_obj_set_style_bg_color(r, ui_color(UI_COLOR_SURFACE_HI), LV_PART_SELECTED);
     lv_obj_set_style_radius(r, UI_RADIUS_CARD, LV_PART_SELECTED);
     lv_obj_add_event_cb(r, picker_deleted, LV_EVENT_DELETE, p);
+    s3w_add_value_sound(r);
     lv_obj_set_user_data(r, p);
     lv_roller_set_selected(r, (uint32_t)(LV_CLAMP(min, value, max) - min) / (uint32_t)step, LV_ANIM_OFF);
     return r;

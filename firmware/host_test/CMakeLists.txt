@@ -198,6 +198,15 @@ s3w_host_test(test_step_detect SOURCES test_step_detect.cpp LIBS s3w_activity_lo
 target_compile_definitions(test_step_detect PRIVATE S3W_ACTIVITY_LOGS_DIR="${S3W_FW_DIR}/test/activity")
 s3w_host_test(test_activity_day SOURCES test_activity_day.cpp LIBS s3w_activity_logic)
 
+# Mario Kart DS local-WiFi frame parser (pure logic, no radio required).
+add_library(s3w_mkds_protocol STATIC
+    ${S3W_FW_DIR}/mkds-bot/main/mkds_protocol.c)
+target_include_directories(s3w_mkds_protocol PUBLIC
+    ${S3W_FW_DIR}/mkds-bot/main)
+s3w_host_test(test_mkds_protocol
+    SOURCES test_mkds_protocol.cpp
+    LIBS s3w_mkds_protocol)
+
 # svc_alarm scheduler (alarms, snooze, DST, NVS blob) and countdown timers.
 add_library(s3w_alarm_logic STATIC
     ${S3W_FW_DIR}/components/svc_alarm/alarm_sched.c

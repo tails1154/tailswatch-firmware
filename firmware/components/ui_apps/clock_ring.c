@@ -76,6 +76,7 @@ static lv_obj_t *dismiss_slider(lv_obj_t *root, ring_t *r)
     lv_obj_t *hint = shell_label(sl, "Slide to stop  " LV_SYMBOL_RIGHT, UI_FONT_BODY, UI_COLOR_TEXT_DIM);
     lv_obj_align(hint, LV_ALIGN_CENTER, 24, 0);
     lv_obj_add_event_cb(sl, slider_released, LV_EVENT_RELEASED, r);
+    s3w_add_release_sound(sl);
     return sl;
 }
 

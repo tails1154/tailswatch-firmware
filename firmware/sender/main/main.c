@@ -44,6 +44,7 @@ static atomic_uint tx_failures, rx_drops, replies;
 static atomic_uint command_tx_done, command_tx_failed, game_rx_before_tx_done;
 static atomic_uint station_backpressure_ticks;
 static atomic_uint beacon_failures;
+static unsigned program_radio_logs;
 static sdmmc_card_t *s_sd_card;
 static uint8_t *s_assets_blob;
 static size_t s_assets_blob_len;
@@ -220,6 +221,15 @@ static void receive(void *buffer, wifi_promiscuous_pkt_type_t type)
     if (packet->rx_ctrl.rx_state || packet->rx_ctrl.sig_len < 28) return;
     size_t length = packet->rx_ctrl.sig_len - 4;
     const uint8_t *frame = packet->payload;
+    if (dlp_state() == DLP_PROGRAM && program_radio_logs < 32) {
+        ESP_LOGI(TAG,
+                 "program radio frame len=%u control=%04x addr1=%02x:%02x:%02x:%02x:%02x:%02x addr2=%02x:%02x:%02x:%02x:%02x:%02x addr3=%02x:%02x:%02x:%02x:%02x:%02x",
+                 (unsigned)length, read16(frame),
+                 frame[4], frame[5], frame[6], frame[7], frame[8], frame[9],
+                 frame[10], frame[11], frame[12], frame[13], frame[14], frame[15],
+                 frame[16], frame[17], frame[18], frame[19], frame[20], frame[21]);
+        ++program_radio_logs;
+    }
     uint16_t control = read16(frame) & 0x03FC;
     if (control != 0x0118 && control != 0x0158)
         return;

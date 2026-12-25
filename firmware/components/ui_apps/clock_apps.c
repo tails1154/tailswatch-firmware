@@ -6,6 +6,7 @@
 #include "clock_priv.h"
 #include "ui_overlay.h"
 #include "ui_theme.h"
+#include "ui_widgets.h"
 #include "wf_engine.h"
 
 // --- Backend --------------------------------------------------------------------------------
@@ -335,6 +336,7 @@ lv_obj_t *clock_round_button(lv_obj_t *parent, int32_t d, uint32_t color, const 
     lv_obj_t *l = shell_label(b, text, font, UI_COLOR_TEXT);
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(l);
+    s3w_add_selection_sound(b);
     return b;
 }
 

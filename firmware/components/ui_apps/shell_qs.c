@@ -6,8 +6,10 @@
 
 #include "s3w_edition.h"
 #include "shell_priv.h"
+#include "svc_audio.h"
 #include "ui_overlay.h"
 #include "ui_theme.h"
+#include "ui_widgets.h"
 
 #define TOP_Y       UI_SAFE_INSET
 #define GRID_Y      72
@@ -245,6 +247,7 @@ static void qs_create(ui_screen_t *s, lv_obj_t *root, const void *args)
         lv_label_set_text_static(icon, ITEMS[i].icon);
         lv_obj_center(icon);
         lv_obj_add_event_cb(b, btn_clicked, LV_EVENT_CLICKED, q);
+        s3w_add_selection_sound(b);
         q->btn[i] = b;
     }
 
@@ -262,6 +265,7 @@ static void qs_create(ui_screen_t *s, lv_obj_t *root, const void *args)
     lv_slider_set_range(q->slider, 5, 100);
     lv_obj_add_event_cb(q->slider, slider_event, LV_EVENT_VALUE_CHANGED, q);
     lv_obj_add_event_cb(q->slider, slider_event, LV_EVENT_RELEASED, q);
+    s3w_add_release_sound(q->slider);
 
     // Grabber: swipe up to close.
     lv_obj_t *grab = lv_obj_create(root);

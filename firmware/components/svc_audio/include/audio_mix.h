@@ -24,12 +24,17 @@ typedef enum {
     SND_CLICK,       // soft tick for UI events
     SND_NOTIFY,      // notification arrives
     SND_SUCCESS,     // done / confirmed
+    SND_STARTUP,     // normal boot completed
+    SND_ASSISTANT,   // assistant opened
     SND_CHARGING,    // charger connected
     SND_LOW_BATTERY, // 15 / 10 / 3 % warnings
     SND_ALARM,       // loops until stopped
     SND_TIMER,       // loops until stopped
     SND_FIND,        // find my watch (P4-08): loops until stopped
     SND_RING,        // incoming call (P6-04): loops until stopped
+    SND_BACK,        // back navigation
+    SND_REBOOT,      // reboot requested
+    SND_SHUTDOWN,    // shutdown requested
     SND_APP_TONE,    // a mini app's tone (mix_start_tone): frequency and length per voice
     SND_APP_STREAM,  // a mini app's 16 kHz PCM (mix_start_stream): until stopped
     SND_COUNT,
@@ -89,8 +94,8 @@ typedef struct {
 void mix_init(mix_t *m);
 
 /**
- * Start a sound at volume percent (> 0). The same sound already playing restarts.
- * Returns false if all voices are busy or the arguments are bad.
+ * Start a sound at volume percent (> 0). An active one-shot is left to finish; an active
+ * looping sound restarts. Returns false if all voices are busy or the arguments are bad.
  */
 bool mix_start(mix_t *m, snd_id_t id, int volume, uint32_t ramp_ms);
 /** SND_APP_TONE: hz 20..8000, ms 1..10000, gain 1..100 (replaces a tone already playing). */
