@@ -358,7 +358,19 @@ static bool load_assets(dlp_assets_t *assets)
         sizes[i] = size;
     }
     if (sizes[3] != 512 || sizes[4] != 32) return false;
-    if (!read_file("/sd/homebrew/selected.nds", &s_homebrew, &s_homebrew_len, 4 * 1024 * 1024)) return false;
+    char selected_name[128] = {0};
+    nvs_handle_t nvs;
+    if (nvs_open("homebrew", NVS_READONLY, &nvs) == ESP_OK) {
+        size_t selected_size = sizeof selected_name;
+        if (nvs_get_str(nvs, "selected_name", selected_name, &selected_size) != ESP_OK)
+            selected_name[0] = '\0';
+        nvs_close(nvs);
+    }
+    if (!selected_name[0]) snprintf(selected_name, sizeof selected_name, "selected.nds");
+    char selected_path[160];
+    snprintf(selected_path, sizeof selected_path, "/sd/homebrew/%s", selected_name);
+    ESP_LOGI(TAG, "Loading selected homebrew: %s", selected_path);
+    if (!read_file(selected_path, &s_homebrew, &s_homebrew_len, 4 * 1024 * 1024)) return false;
     *assets = (dlp_assets_t){
         .station = data[0], .station_length = sizes[0],
         .menu = data[1], .menu_length = sizes[1],

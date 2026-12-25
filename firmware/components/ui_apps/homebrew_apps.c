@@ -30,33 +30,17 @@ static bool nds_name(const char *name)
     return n > 4 && !strcasecmp(name + n - 4, ".nds");
 }
 
-static esp_err_t copy_selected(const char *name)
+static esp_err_t start_sender(const char *name)
 {
-    char source[160];
-    snprintf(source, sizeof source, "/sd/homebrew/%s", name);
-    FILE *in = fopen(source, "rb");
-    if (!in) return ESP_ERR_NOT_FOUND;
-    FILE *out = fopen("/sd/homebrew/selected.nds", "wb");
-    if (!out) { fclose(in); return ESP_ERR_INVALID_STATE; }
-    uint8_t buffer[8192];
-    size_t n;
-    esp_err_t err = ESP_OK;
-    while ((n = fread(buffer, 1, sizeof buffer, in)) != 0) {
-        if (fwrite(buffer, 1, n, out) != n) { err = ESP_FAIL; break; }
+    if (!name || !name[0] || strchr(name, '/') || strchr(name, '\\')) {
+        return ESP_ERR_INVALID_ARG;
     }
-    if (ferror(in)) err = ESP_FAIL;
-    fclose(out);
-    fclose(in);
-    return err;
-}
-
-static esp_err_t start_sender(void)
-{
     const esp_partition_t *current = esp_ota_get_running_partition();
     nvs_handle_t nvs;
     esp_err_t err = nvs_open("homebrew", NVS_READWRITE, &nvs);
     if (err != ESP_OK) return err;
     err = nvs_set_str(nvs, "return_label", current ? current->label : "ota_0");
+    if (err == ESP_OK) err = nvs_set_str(nvs, "selected_name", name);
     if (err == ESP_OK) err = nvs_commit(nvs);
     nvs_close(nvs);
     if (err != ESP_OK) return err;
@@ -83,8 +67,7 @@ static void start_clicked(lv_event_t *event)
 {
     homebrew_screen_t *s = lv_event_get_user_data(event);
     if (!s->selected[0]) return;
-    esp_err_t err = copy_selected(s->selected);
-    if (err == ESP_OK) err = start_sender();
+    esp_err_t err = start_sender(s->selected);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "cannot start %s: %s", s->selected, esp_err_to_name(err));
         ui_toast_show(esp_err_to_name(err), 0);
