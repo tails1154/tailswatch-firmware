@@ -126,4 +126,5 @@ void activity_apps_init(void)
 static const screen_def_t s_activity_screen = {
     .id = "activity",
     .on_create = create,
+    .state_size = sizeof(activity_screen_state_t),
 };
