@@ -8,4 +8,4 @@ endif()
 
 idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES bsp_s3w s3w_hal ui_framework lvgl svc_diag svc_storage svc_worker sys_core esp_app_format esp_event svc_settings svc_power svc_input svc_sensors svc_activity svc_modes svc_time svc_alarm svc_audio svc_ble svc_link svc_notify svc_find svc_memo svc_screenshot svc_media svc_weather svc_wifi svc_ha svc_calendar svc_call svc_license app_runtime s3w_crypto watchfaces ui_apps esp_timer)
+                       PRIV_REQUIRES bsp_s3w s3w_hal ui_framework lvgl svc_diag svc_storage svc_worker sys_core esp_app_format esp_event svc_settings svc_power svc_input svc_sensors svc_activity svc_modes svc_time svc_alarm svc_audio svc_ble svc_link svc_notify svc_nearby svc_find svc_memo svc_screenshot svc_media svc_weather svc_wifi svc_ha svc_calendar svc_call svc_license app_runtime s3w_crypto watchfaces ui_apps esp_timer)

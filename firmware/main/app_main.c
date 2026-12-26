@@ -51,6 +51,7 @@
 #include "s3w_edition.h"
 #include "svc_wifi.h"
 #include "svc_notify.h"
+#include "svc_nearby.h"
 #if S3W_EDITION_PRO
 #include "app_runtime.h"
 #include "apps_link.h"
@@ -952,6 +953,7 @@ void app_main(void)
     // The larger phone-service bundle above remains Pro-only.
     svc_wifi_set_ram_hook(wifi_ram_hook);
     boot_step("wifi", svc_wifi_start());
+    boot_step("nearby", svc_nearby_start());
 
     // Diagnostics console (USB-Serial-JTAG).
     ESP_ERROR_CHECK(svc_diag_console_start());

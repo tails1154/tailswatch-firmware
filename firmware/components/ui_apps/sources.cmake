@@ -27,6 +27,7 @@ set(S3W_SHELL_SRCS
     ${CMAKE_CURRENT_LIST_DIR}/gameboy_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/calculator_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/pong_apps.c
+    ${CMAKE_CURRENT_LIST_DIR}/nearby_apps.c
     ${CMAKE_CURRENT_LIST_DIR}/stopwatch.c
     ${CMAKE_CURRENT_LIST_DIR}/world_clock.c)
 
