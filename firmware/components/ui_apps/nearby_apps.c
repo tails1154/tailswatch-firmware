@@ -178,4 +178,5 @@ void nearby_apps_init(void)
 static const screen_def_t s_nearby_screen = {
     .id = "nearby",
     .on_create = create,
+    .state_size = sizeof(nearby_screen_state_t),
 };
