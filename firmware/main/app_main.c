@@ -51,7 +51,6 @@
 #include "s3w_edition.h"
 #include "svc_wifi.h"
 #include "svc_notify.h"
-#include "svc_nearby.h"
 #if S3W_EDITION_PRO
 #include "app_runtime.h"
 #include "apps_link.h"
@@ -79,6 +78,7 @@
 static const char *TAG = "app_main";
 
 #define BOOT_BRIGHTNESS     200
+#define WATCH_ONLY_EXIT_CODE "115413"
 
 // Largest single transfer: one internal DMA buffer (ui_framework Kconfig, docs/02 §6).
 #define LCD_MAX_TRANSFER S3W_LVGL_PORT_BUF_BYTES(BSP_LCD_H_RES, CONFIG_S3W_LVGL_BUF_LINES)
@@ -247,6 +247,134 @@ static void show_power_menu(void)
     ui_nav_push(&ui_power_menu_screen, &args);
 }
 
+// WATCH-ONLY exit guard. A PWR wake boots into this screen, not the normal shell.
+// The BOOT hold is configured by svc_input only for this boot, so a short or
+// incomplete attempt cannot accidentally expose the watch UI.
+typedef struct {
+    lv_obj_t *status;
+    lv_obj_t *code;
+    lv_obj_t *keyboard;
+} watch_precode_state_t;
+
+static bool s_watch_precode_armed;
+
+static watch_precode_state_t *watch_precode_state(void)
+{
+    ui_screen_t *top = ui_nav_top();
+    return top && ui_screen_def(top)->id && !strcmp(ui_screen_def(top)->id, "watch.precode")
+               ? ui_screen_state(top)
+               : NULL;
+}
+
+static void watch_precode_update(const char *text)
+{
+    watch_precode_state_t *state = watch_precode_state();
+    if (state && state->status) {
+        lv_label_set_text(state->status, text);
+    }
+}
+
+static void watch_precode_code_changed(lv_event_t *event)
+{
+    if (lv_event_get_code(event) != LV_EVENT_VALUE_CHANGED) {
+        return;
+    }
+    watch_precode_state_t *state = lv_event_get_user_data(event);
+    const char *entered = lv_textarea_get_text(state->code);
+    if (strlen(entered) < strlen(WATCH_ONLY_EXIT_CODE)) {
+        return;
+    }
+    if (!strcmp(entered, WATCH_ONLY_EXIT_CODE)) {
+        watch_precode_update("Code accepted. Restarting...");
+        svc_audio_play(SND_SUCCESS);
+        svc_power_watch_only_exit();
+        svc_power_restart();
+    } else {
+        // The marker remains set. The reboot therefore returns to Pre-Code and
+        // requires the full hold/release/PWR/code sequence again.
+        watch_precode_update("Wrong code. Restarting...");
+        svc_power_restart();
+    }
+}
+
+static void watch_precode_show_code(void)
+{
+    watch_precode_state_t *state = watch_precode_state();
+    if (!state || state->keyboard) {
+        return;
+    }
+    lv_label_set_text(state->status, "Enter the six-digit code to exit Watch Only.");
+    state->code = lv_textarea_create(ui_screen_root(ui_nav_top()));
+    lv_obj_set_size(state->code, 300, 58);
+    lv_obj_align(state->code, LV_ALIGN_TOP_MID, 0, 142);
+    lv_textarea_set_one_line(state->code, true);
+    lv_textarea_set_max_length(state->code, 6);
+    lv_textarea_set_placeholder_text(state->code, "Code");
+    state->keyboard = lv_keyboard_create(ui_screen_root(ui_nav_top()));
+    lv_obj_set_size(state->keyboard, 410, 230);
+    lv_obj_align(state->keyboard, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_mode(state->keyboard, LV_KEYBOARD_MODE_NUMBER);
+    lv_keyboard_set_textarea(state->keyboard, state->code);
+    lv_obj_add_event_cb(state->code, watch_precode_code_changed, LV_EVENT_VALUE_CHANGED, state);
+}
+
+static void watch_precode_create(ui_screen_t *screen, lv_obj_t *root, const void *args)
+{
+    (void)args;
+    watch_precode_state_t *state = ui_screen_state(screen);
+    lv_obj_remove_style_all(root);
+    lv_obj_set_style_bg_color(root, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+
+    lv_obj_t *title = lv_label_create(root);
+    lv_label_set_text(title, "WATCH ONLY");
+    lv_obj_set_style_text_font(title, UI_FONT_TITLE, 0);
+    lv_obj_set_style_text_color(title, ui_color(UI_COLOR_TEXT), 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 48);
+
+    state->status = lv_label_create(root);
+    lv_label_set_text(state->status, "PRE-CODE MODE\nHold BOOT for 30 seconds.");
+    lv_label_set_long_mode(state->status, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(state->status, 350);
+    lv_obj_set_style_text_align(state->status, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(state->status, UI_FONT_BODY, 0);
+    lv_obj_set_style_text_color(state->status, ui_color(UI_COLOR_TEXT_DIM), 0);
+    lv_obj_align(state->status, LV_ALIGN_TOP_MID, 0, 112);
+}
+
+static const screen_def_t s_watch_precode_screen = {
+    .id = "watch.precode",
+    .on_create = watch_precode_create,
+    .flags = UI_SCREEN_KEEP_ON | UI_SCREEN_FULLSCREEN | UI_SCREEN_NO_SWIPE_BACK,
+    .state_size = sizeof(watch_precode_state_t),
+};
+
+static bool watch_precode_action(svc_input_action_t action)
+{
+    if (!svc_power_watch_only_precode()) {
+        return false;
+    }
+    switch (action) {
+    case SVC_INPUT_ACTION_SHORTCUT: // BOOT held for the special 30-second deadline
+        if (!s_watch_precode_armed) {
+            s_watch_precode_armed = true;
+            watch_precode_update("BOOT hold accepted. Release BOOT, then press PWR.");
+            svc_audio_play(SND_SUCCESS);
+        }
+        break;
+    case SVC_INPUT_ACTION_HOME: // PWR always reboots unless BOOT has armed the code prompt
+        if (s_watch_precode_armed) {
+            watch_precode_show_code();
+        } else {
+            svc_power_restart();
+        }
+        break;
+    default:
+        break;
+    }
+    return true;
+}
+
 // svc_input actions (docs/03 F3): BOOT = back, or the launcher on the home screen;
 // PWR = home, or screen off on the home screen, or snooze while an alarm rings, or mute an
 // incoming call;
@@ -258,6 +386,9 @@ static void on_input_action(void *ctx, esp_event_base_t base, int32_t id, const 
     (void)base;
     (void)id;
     if (len < sizeof(svc_input_evt_action_t)) {
+        return;
+    }
+    if (watch_precode_action((svc_input_action_t)((const svc_input_evt_action_t *)data)->action)) {
         return;
     }
     switch ((svc_input_action_t)((const svc_input_evt_action_t *)data)->action) {
@@ -953,7 +1084,6 @@ void app_main(void)
     // The larger phone-service bundle above remains Pro-only.
     svc_wifi_set_ram_hook(wifi_ram_hook);
     boot_step("wifi", svc_wifi_start());
-    boot_step("nearby", svc_nearby_start());
 
     // Diagnostics console (USB-Serial-JTAG).
     ESP_ERROR_CHECK(svc_diag_console_start());
@@ -975,6 +1105,7 @@ void app_main(void)
         wf_set_listener(on_face_changed, NULL);
         // Quick settings, notifications, tiles, launcher around the face (P3-06).
         shell_init();
+        ui_nav_register(&s_watch_precode_screen);
 #if S3W_EDITION_PRO
         shell_set_pro_locked(!svc_license_is_pro()); // the boot check may still run: SVC_LICENSE_EVENT
         const flashlight_backend_t fl = {.boost = flashlight_boost};
@@ -1046,6 +1177,9 @@ void app_main(void)
             on_battery(NULL, NULL, 0, &bat, sizeof bat);
         }
         boot_step("ui", ui_start());
+        if (svc_power_watch_only_precode()) {
+            boot_step("watch-only pre-code", ui_nav_push(&s_watch_precode_screen, NULL));
+        }
         // TailsWatch+ web notifications use Wi-Fi and render on the LVGL task.
         boot_step("notify", svc_notify_start());
         ui_nav_set_listener(on_nav_changed, NULL);

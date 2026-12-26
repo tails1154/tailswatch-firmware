@@ -48,6 +48,7 @@ ESP_EVENT_DEFINE_BASE(SVC_POWER_EVENT);
 // Low-battery thresholds that wake the screen for their alert (docs/03 F5).
 #define LOW_WAKE_PCT         10
 #define WATCH_ONLY_MAGIC   0x57A7C40Cu
+#define WATCH_ONLY_PRECODE_HOLD_MS 30000
 
 typedef enum {
     MSG_WAKE,       // a = svc_power_wake_t
@@ -118,6 +119,7 @@ static struct {
 static portMUX_TYPE s_stats_lock = portMUX_INITIALIZER_UNLOCKED;
 static int64_t s_alarm_wake;     // UTC s for the WATCH-ONLY timer, 0 = none (s_stats_lock)
 static volatile bool s_alarm_boot; // booted by that timer, no user wake since
+static volatile bool s_watch_only_precode;
 
 // Written just before every WATCH-ONLY deep sleep; survives it (not a power loss:
 // the magic tells).
@@ -717,8 +719,12 @@ esp_err_t svc_power_start(void)
 #endif
 
     // Woken from WATCH-ONLY for the alarm: keep the screen off until it rings.
-    s_alarm_boot = svc_power_boot_kind() == SVC_POWER_BOOT_ALARM;
-    s_rtc_wo.magic = 0;
+    const svc_power_boot_t boot_kind = svc_power_boot_kind();
+    s_alarm_boot = boot_kind == SVC_POWER_BOOT_ALARM;
+    s_watch_only_precode = boot_kind == SVC_POWER_BOOT_WATCH_PRECODE;
+    if (!s_watch_only_precode) {
+        s_rtc_wo.magic = 0;
+    }
 
     modes_state_t modes;
     svc_modes_get(&modes);
@@ -813,12 +819,22 @@ svc_power_boot_t svc_power_boot_kind(void)
     }
     s_known = true;
     s_kind = SVC_POWER_BOOT_NORMAL;
-    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && s_rtc_wo.magic == WATCH_ONLY_MAGIC) {
+    if (s_rtc_wo.magic != WATCH_ONLY_MAGIC) {
+        return s_kind;
+    }
+    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) {
         s_alarm_wake = s_rtc_wo.alarm_utc;
         const bool alarm = !s_rtc_wo.ticks || watch_only_wake_kind(utc_ms() / 1000, s_alarm_wake) == WATCH_ONLY_WAKE_ALARM;
         s_kind = alarm ? SVC_POWER_BOOT_ALARM : SVC_POWER_BOOT_WATCH_TICK;
+    } else {
+        s_kind = SVC_POWER_BOOT_WATCH_PRECODE;
     }
     return s_kind;
+}
+
+bool svc_power_watch_only_precode(void)
+{
+    return s_watch_only_precode;
 }
 
 void svc_power_watch_only_sleep(bool dark)
@@ -833,10 +849,13 @@ void svc_power_watch_only_sleep(bool dark)
 void svc_power_watch_only_exit(void)
 {
     s_rtc_wo.magic = 0;
+    s_watch_only_precode = false;
 }
 
 esp_err_t svc_power_enter_watch_only(void)
 {
+    // Mark it before queueing so a reset during the transition cannot bypass the lock.
+    s_rtc_wo.magic = WATCH_ONLY_MAGIC;
     return post(MSG_WATCH_ONLY, 0, 0);
 }
 

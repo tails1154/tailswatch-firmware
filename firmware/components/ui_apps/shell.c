@@ -15,7 +15,6 @@
 #include "gameboy_apps.h"
 #include "calculator_apps.h"
 #include "pong_apps.h"
-#include "nearby_apps.h"
 #include "svc_audio.h"
 #include "svc_wifi.h"
 #include "shell_priv.h"
@@ -48,7 +47,6 @@ static const shell_app_t SYSTEM_APPS[] = {
     {"gameboy", "Game Boy", LV_SYMBOL_PLAY, 0x8BAC0F, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"calculator", "Calculator", LV_SYMBOL_PLUS, 0x315F9B, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"pong", "Pong", LV_SYMBOL_PLAY, 0x40C8E0, SHELL_APP_SYSTEM, NULL, NULL, NULL},
-    {"nearby", "Nearby", LV_SYMBOL_UPLOAD, 0x40C8E0, SHELL_APP_SYSTEM, NULL, NULL, NULL},
 #if S3W_EDITION_PRO
     {"heart_rate", "Heart rate", LV_SYMBOL_PLUS, UI_COLOR_DANGER, SHELL_APP_SYSTEM, NULL, NULL, NULL},
     {"media", "Media", LV_SYMBOL_AUDIO, 0xBF5AF2, SHELL_APP_SYSTEM, NULL, NULL, NULL},
@@ -160,7 +158,6 @@ void shell_init(void)
     gameboy_apps_init();  // Touch Game Boy DMG emulator
     calculator_apps_init();
     pong_apps_init();      // Touch Pong game
-    nearby_apps_init();    // Luma Nearby file sharing over the local bridge
 #if S3W_EDITION_PRO
     find_apps_init();     // Find phone (P4-08)
     flashlight_apps_init(); // Flashlight (P8-15)

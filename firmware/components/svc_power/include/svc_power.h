@@ -87,8 +87,11 @@ typedef enum {
     SVC_POWER_BOOT_NORMAL,     // not from WATCH-ONLY, or by PWR
     SVC_POWER_BOOT_WATCH_TICK, // the minute timer: redraw the time, then svc_power_watch_only_sleep()
     SVC_POWER_BOOT_ALARM,      // the alarm is near: boot fully, screen off (svc_power_alarm_boot())
+    SVC_POWER_BOOT_WATCH_PRECODE, // PWR woke WATCH-ONLY: require the BOOT hold/code sequence
 } svc_power_boot_t;
 svc_power_boot_t svc_power_boot_kind(void);
+/** True while the watch is in the locked WATCH-ONLY pre-code boot. */
+bool svc_power_watch_only_precode(void);
 /** Minute tick done (the panel shows the new time): deep sleep again. dark: battery
  *  empty, panel off and no more minute ticks. Before svc_power_start(); does not return. */
 void svc_power_watch_only_sleep(bool dark);

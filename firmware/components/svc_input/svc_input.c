@@ -28,6 +28,7 @@ ESP_EVENT_DEFINE_BASE(SVC_INPUT_EVENT);
 #define PALM_COVER_PCT  60 // docs/03 F3
 #define PALM_AREA_MIN   0
 #define PALM_MAX_POINTS 2
+#define WATCH_ONLY_PRECODE_HOLD_MS 30000
 
 _Static_assert((int)SVC_INPUT_BUTTON_BACK == (int)HAL_BUTTON_BACK &&
                    (int)SVC_INPUT_BUTTON_POWER == (int)HAL_BUTTON_POWER &&
@@ -86,7 +87,11 @@ static btn_gesture_cfg_t cfg_for(svc_input_button_t b)
         clicks = 2;
     }
     return (btn_gesture_cfg_t){
-        .long_ms = s.map[b][BTN_GESTURE_LONG] != SVC_INPUT_ACTION_NONE ? k_long_ms[b] : 0,
+        .long_ms = s.map[b][BTN_GESTURE_LONG] != SVC_INPUT_ACTION_NONE
+                       ? (b == SVC_INPUT_BUTTON_BACK && svc_power_watch_only_precode()
+                              ? WATCH_ONLY_PRECODE_HOLD_MS
+                              : k_long_ms[b])
+                       : 0,
         .gap_ms = SVC_INPUT_MULTI_GAP_MS,
         .max_clicks = clicks,
     };
