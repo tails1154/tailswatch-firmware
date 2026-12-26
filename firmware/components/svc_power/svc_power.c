@@ -48,7 +48,6 @@ ESP_EVENT_DEFINE_BASE(SVC_POWER_EVENT);
 // Low-battery thresholds that wake the screen for their alert (docs/03 F5).
 #define LOW_WAKE_PCT         10
 #define WATCH_ONLY_MAGIC   0x57A7C40Cu
-#define WATCH_ONLY_PRECODE_HOLD_MS 30000
 
 typedef enum {
     MSG_WAKE,       // a = svc_power_wake_t

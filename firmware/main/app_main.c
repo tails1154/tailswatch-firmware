@@ -254,9 +254,13 @@ typedef struct {
     lv_obj_t *status;
     lv_obj_t *code;
     lv_obj_t *keyboard;
+    lv_obj_t *face_time;
+    lv_obj_t *face_battery;
+    lv_timer_t *screen_hold_timer;
+    bool screen_hold_complete;
 } watch_precode_state_t;
 
-static bool s_watch_precode_armed;
+static bool s_watch_precode_boot_armed;
 
 static watch_precode_state_t *watch_precode_state(void)
 {
@@ -300,8 +304,13 @@ static void watch_precode_code_changed(lv_event_t *event)
 static void watch_precode_show_code(void)
 {
     watch_precode_state_t *state = watch_precode_state();
-    if (!state || state->keyboard) {
+    if (!state || !state->screen_hold_complete || state->keyboard) {
         return;
+    }
+    lv_obj_remove_flag(state->status, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(state->face_time, LV_OBJ_FLAG_HIDDEN);
+    if (state->face_battery) {
+        lv_obj_add_flag(state->face_battery, LV_OBJ_FLAG_HIDDEN);
     }
     lv_label_set_text(state->status, "Enter the six-digit code to exit Watch Only.");
     state->code = lv_textarea_create(ui_screen_root(ui_nav_top()));
@@ -318,28 +327,83 @@ static void watch_precode_show_code(void)
     lv_obj_add_event_cb(state->code, watch_precode_code_changed, LV_EVENT_VALUE_CHANGED, state);
 }
 
+static void watch_precode_screen_hold_complete(lv_timer_t *timer)
+{
+    watch_precode_state_t *state = lv_timer_get_user_data(timer);
+    if (!state || !s_watch_precode_boot_armed) {
+        return;
+    }
+    state->screen_hold_timer = NULL;
+    state->screen_hold_complete = true;
+    lv_timer_set_repeat_count(timer, 1);
+    svc_audio_play(SND_SUCCESS);
+    lv_obj_remove_flag(state->status, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(state->status, "Screen hold complete. Press PWR.");
+}
+
+static void watch_precode_screen_touch(lv_event_t *event)
+{
+    watch_precode_state_t *state = lv_event_get_user_data(event);
+    if (!state || !s_watch_precode_boot_armed || state->screen_hold_complete) {
+        return;
+    }
+    const lv_event_code_t code = lv_event_get_code(event);
+    if (code == LV_EVENT_PRESSED) {
+        if (!state->screen_hold_timer) {
+            state->screen_hold_timer = lv_timer_create(watch_precode_screen_hold_complete, 10000, state);
+        }
+    } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        if (state->screen_hold_timer) {
+            lv_timer_del(state->screen_hold_timer);
+            state->screen_hold_timer = NULL;
+        }
+    }
+}
+
 static void watch_precode_create(ui_screen_t *screen, lv_obj_t *root, const void *args)
 {
     (void)args;
     watch_precode_state_t *state = ui_screen_state(screen);
     lv_obj_remove_style_all(root);
+    // remove_style_all() also removes the size assigned by ui_nav::create().
+    // Restore it before using alignment, otherwise every child defaults to (0, 0).
+    lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
+    lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(root, watch_precode_screen_touch, LV_EVENT_PRESSED, state);
+    lv_obj_add_event_cb(root, watch_precode_screen_touch, LV_EVENT_RELEASED, state);
+    lv_obj_add_event_cb(root, watch_precode_screen_touch, LV_EVENT_PRESS_LOST, state);
     lv_obj_set_style_bg_color(root, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
 
-    lv_obj_t *title = lv_label_create(root);
-    lv_label_set_text(title, "WATCH ONLY");
-    lv_obj_set_style_text_font(title, UI_FONT_TITLE, 0);
-    lv_obj_set_style_text_color(title, ui_color(UI_COLOR_TEXT), 0);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 48);
+    char time_text[16];
+    ui_clock_format(time_text, sizeof time_text);
+    state->face_time = lv_label_create(root);
+    lv_label_set_text(state->face_time, time_text);
+    lv_obj_set_style_text_font(state->face_time, ui_font_tabular(UI_FONT_DISPLAY_LIGHT), 0);
+    lv_obj_set_style_text_color(state->face_time, ui_color(UI_COLOR_TEXT), 0);
+    lv_obj_align(state->face_time, LV_ALIGN_CENTER, 0, -20);
+
+    svc_power_battery_t battery = {.percent = -1};
+    svc_power_battery(&battery);
+    if (battery.percent >= 0) {
+        char battery_text[16];
+        snprintf(battery_text, sizeof battery_text, "%d%%", battery.percent);
+        state->face_battery = lv_label_create(root);
+        lv_label_set_text(state->face_battery, battery_text);
+        lv_obj_set_style_text_font(state->face_battery, UI_FONT_CAPTION, 0);
+        lv_obj_set_style_text_color(state->face_battery, ui_color(UI_COLOR_TEXT_DIM), 0);
+        lv_obj_align(state->face_battery, LV_ALIGN_CENTER, 0, 70);
+    }
 
     state->status = lv_label_create(root);
-    lv_label_set_text(state->status, "PRE-CODE MODE\nHold BOOT for 30 seconds.");
+    lv_label_set_text(state->status, "");
     lv_label_set_long_mode(state->status, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(state->status, 350);
     lv_obj_set_style_text_align(state->status, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(state->status, UI_FONT_BODY, 0);
     lv_obj_set_style_text_color(state->status, ui_color(UI_COLOR_TEXT_DIM), 0);
-    lv_obj_align(state->status, LV_ALIGN_TOP_MID, 0, 112);
+    lv_obj_align(state->status, LV_ALIGN_TOP_MID, 0, 80);
+    lv_obj_add_flag(state->status, LV_OBJ_FLAG_HIDDEN);
 }
 
 static const screen_def_t s_watch_precode_screen = {
@@ -355,17 +419,18 @@ static bool watch_precode_action(svc_input_action_t action)
         return false;
     }
     switch (action) {
-    case SVC_INPUT_ACTION_SHORTCUT: // BOOT held for the special 30-second deadline
-        if (!s_watch_precode_armed) {
-            s_watch_precode_armed = true;
-            watch_precode_update("BOOT hold accepted. Release BOOT, then press PWR.");
+    case SVC_INPUT_ACTION_SHORTCUT: // First gate: hold BOOT for 10 seconds.
+        if (!s_watch_precode_boot_armed) {
+            s_watch_precode_boot_armed = true;
             svc_audio_play(SND_SUCCESS);
         }
         break;
-    case SVC_INPUT_ACTION_HOME: // PWR always reboots unless BOOT has armed the code prompt
-        if (s_watch_precode_armed) {
+    case SVC_INPUT_ACTION_HOME: // Third gate: PWR reveals the keypad only after the screen hold.
+        if (s_watch_precode_boot_armed && watch_precode_state() &&
+            watch_precode_state()->screen_hold_complete) {
             watch_precode_show_code();
         } else {
+            // Any out-of-order PWR press restarts the sequence from the beginning.
             svc_power_restart();
         }
         break;
