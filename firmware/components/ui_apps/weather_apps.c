@@ -2,12 +2,15 @@
 #include <string.h>
 #include <time.h>
 
+#include "esp_timer.h"
+#include "s3w_event.h"
 #include "svc_weather.h"
 #include "svc_settings.h"
 #include "ui_nav.h"
 #include "ui_overlay.h"
 #include "ui_theme.h"
 #include "ui_widgets.h"
+#include "wf_engine.h"
 #include "weather_apps.h"
 
 typedef struct {
@@ -21,6 +24,39 @@ static weather_t s_last;
 static const screen_def_t s_weather_screen;
 static const screen_def_t s_weather_config_screen;
 static void timer(lv_timer_t *t);
+
+static void update_watchface(const weather_t *w)
+{
+    wf_data_t *d = wf_data_edit();
+    d->weather_valid = w && w->valid;
+    if (w && w->valid) {
+        d->temp_c = (int16_t)(w->temp_dc / 10);
+        d->weather = (uint8_t)(w->condition < WF_WEATHER_COUNT ? w->condition : WF_WEATHER_CLOUDY);
+        d->weather_night = !w->is_day;
+        const int64_t now = esp_timer_get_time() / 1000;
+        d->weather_stale = w->fetched_ms > 0 && w->fetched_ms < now &&
+                           now - w->fetched_ms > 3LL * 60 * 60 * 1000;
+    }
+    wf_data_changed(WF_DATA_WEATHER);
+}
+
+static void weather_updated(void *ctx, esp_event_base_t base, int32_t id, const void *data, size_t len)
+{
+    (void)ctx;
+    (void)base;
+    (void)id;
+    (void)data;
+    (void)len;
+    weather_t w;
+    svc_weather_get(&w);
+    weather_apps_set(&w);
+}
+
+static void refresh_clicked(lv_event_t *e)
+{
+    (void)e;
+    if (svc_weather_refresh() == ESP_OK) ui_toast_show("Updating weather...", 1500);
+}
 
 static const char *condition_text(uint32_t c)
 {
@@ -59,7 +95,7 @@ static void refresh(weather_screen_state_t *s)
         lv_label_set_text(s->detail, buf);
     } else {
         lv_label_set_text(s->conditions, "No forecast yet");
-        lv_label_set_text(s->detail, "Use the companion to choose a location");
+        lv_label_set_text(s->detail, zip[0] ? "Waiting for Wi-Fi" : "Set a ZIP in Weather settings");
     }
 }
 
@@ -76,6 +112,14 @@ static void create(ui_screen_t *screen, lv_obj_t *root, const void *args)
     lv_obj_set_style_text_color(s->time, ui_color(UI_COLOR_STAND), 0);
     lv_obj_set_style_text_color(s->location, ui_color(UI_COLOR_TEXT_DIM), 0);
     lv_obj_set_style_text_font(s->conditions, &lv_font_montserrat_24, 0);
+    lv_obj_set_width(s->location, 370);
+    lv_obj_set_width(s->conditions, 370);
+    lv_obj_set_width(s->detail, 370);
+    lv_label_set_long_mode(s->location, LV_LABEL_LONG_MODE_WRAP);
+    lv_label_set_long_mode(s->conditions, LV_LABEL_LONG_MODE_WRAP);
+    lv_label_set_long_mode(s->detail, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_t *refresh_button = s3w_button_create(list, S3W_BUTTON_SECONDARY, "Refresh forecast");
+    lv_obj_add_event_cb(refresh_button, refresh_clicked, LV_EVENT_CLICKED, NULL);
     refresh(s);
     ui_screen_timer_create(screen, timer, 60000, s);
 }
@@ -92,11 +136,18 @@ void weather_apps_init(void)
     done = true;
     ui_nav_register(&s_weather_screen);
     ui_nav_register(&s_weather_config_screen);
+    s3w_ui_subscribe(SVC_WEATHER_EVENT, SVC_WEATHER_EVT_UPDATED, weather_updated, NULL, NULL);
+    weather_t w;
+    svc_weather_get(&w);
+    weather_apps_set(&w);
 }
 
 void weather_apps_set(const weather_t *w)
 {
-    if (w) s_last = *w;
+    if (w) {
+        s_last = *w;
+        update_watchface(w);
+    }
 }
 
 const weather_t *weather_apps_get(void) { return &s_last; }
@@ -121,6 +172,7 @@ static void weather_config_save(lv_event_t *e)
         ui_toast_show("ZIP code is too long", 0);
         return;
     }
+    (void)svc_weather_refresh();
     ui_nav_back();
 }
 
