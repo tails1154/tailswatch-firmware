@@ -28,12 +28,47 @@ typedef struct {
 } notify_ui_msg_t;
 
 static TaskHandle_t s_task;
+static TaskHandle_t s_vibrate_task;
+static volatile bool s_vibrating;
 
-static void vibrate_once(void)
+static void vibrate_task(void *arg)
 {
-    gpio_set_level(BSP_PIN_MOTOR, 1);
-    vTaskDelay(pdMS_TO_TICKS(5000));
+    (void)arg;
+    while (s_vibrating) {
+        gpio_set_level(BSP_PIN_MOTOR, 1);
+        vTaskDelay(pdMS_TO_TICKS(500));
+        gpio_set_level(BSP_PIN_MOTOR, 0);
+        if (s_vibrating) {
+            vTaskDelay(pdMS_TO_TICKS(500));
+        }
+    }
     gpio_set_level(BSP_PIN_MOTOR, 0);
+    s_vibrate_task = NULL;
+    vTaskDelete(NULL);
+}
+
+static void vibration_start(void)
+{
+    s_vibrating = true;
+    if (!s_vibrate_task) {
+        if (xTaskCreate(vibrate_task, "notify_vibe", 2048, NULL, 5, &s_vibrate_task) != pdPASS) {
+            s_vibrating = false;
+            ESP_LOGW(TAG, "could not start notification vibration task");
+        }
+    }
+}
+
+static void vibration_stop(void)
+{
+    s_vibrating = false;
+    gpio_set_level(BSP_PIN_MOTOR, 0);
+}
+
+static void notification_result(int button, void *ctx)
+{
+    (void)button;
+    (void)ctx;
+    vibration_stop();
 }
 
 static void show_notification(void *ctx)
@@ -50,10 +85,12 @@ static void show_notification(void *ctx)
         .body = msg->text,
         .accent = 0,
         .primary = "Dismiss",
+        .on_result = notification_result,
         .prio = UI_ALERT_PRIO_NORMAL,
         .back_dismisses = true,
     };
     ui_alert_show(&alert);
+    vibration_start();
     free(msg);
 }
 
@@ -114,8 +151,6 @@ static void poll_once(void)
                     if (s3w_ui_post(show_notification, msg) != ESP_OK) {
                         ESP_LOGW(TAG, "UI mailbox full; notification dropped");
                         free(msg);
-                    } else {
-                        vibrate_once();
                     }
                 }
             }
