@@ -23,13 +23,11 @@ typedef struct {
 static const note_t k_click[] = {{1800, 12}};
 static const note_t k_notify[] = {{988, 90}, {0, 40}, {1319, 140}};
 static const note_t k_success[] = {{784, 80}, {1047, 80}, {1319, 140}};
-// Five-second startup fanfare. Keeping this in the tone engine avoids a flash asset and
+// Two-second startup fanfare. Keeping this in the tone engine avoids a flash asset and
 // means the watch can play it before Wi-Fi, storage, or any companion is available.
 static const note_t k_startup[] = {
-    {392, 180},  {0, 80},   {523, 180},  {0, 80},   {659, 220},  {0, 100},  {784, 260},
-    {0, 100},    {1047, 300}, {0, 120},  {1319, 350}, {0, 120},  {1568, 450}, {0, 180},
-    {1319, 300}, {0, 120},  {1047, 300}, {0, 120},  {784, 350},  {0, 150},  {1047, 400},
-    {0, 120},    {1319, 300}, {0, 120},
+    {392, 120}, {0, 60}, {523, 120}, {0, 60}, {659, 160}, {0, 80}, {784, 200},
+    {0, 80}, {1047, 260}, {0, 80}, {1319, 300}, {0, 80}, {1568, 400},
 };
 static const note_t k_assistant[] = {{784, 45}, {988, 45}, {1319, 120}};
 static const note_t k_charging[] = {{659, 70}, {880, 110}};
