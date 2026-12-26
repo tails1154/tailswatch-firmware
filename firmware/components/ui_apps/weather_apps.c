@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 #include <time.h>
 
@@ -31,6 +32,7 @@ static void update_watchface(const weather_t *w)
     d->weather_valid = w && w->valid;
     if (w && w->valid) {
         d->temp_c = (int16_t)(w->temp_dc / 10);
+        d->temp_f = (int16_t)lround((double)w->temp_dc * 9.0 / 50.0 + 32.0);
         d->weather = (uint8_t)(w->condition < WF_WEATHER_COUNT ? w->condition : WF_WEATHER_CLOUDY);
         d->weather_night = !w->is_day;
         const int64_t now = esp_timer_get_time() / 1000;
@@ -87,11 +89,12 @@ static void refresh(weather_screen_state_t *s)
     svc_settings_get_str(S3W_SETTING_WEATHER_ZIP, zip, sizeof zip);
     lv_label_set_text(s->location, w.valid && w.location[0] ? w.location : zip[0] ? zip : "Set a ZIP in Settings");
     if (w.valid) {
-        snprintf(buf, sizeof buf, "%s  %ld.%ld C", condition_text(w.condition), (long)(w.temp_dc / 10),
-                 labs(w.temp_dc % 10));
+        const int32_t temp_f = (int32_t)lround((double)w.temp_dc * 9.0 / 50.0 + 32.0);
+        const int32_t feels_f = (int32_t)lround((double)w.feels_dc * 9.0 / 50.0 + 32.0);
+        snprintf(buf, sizeof buf, "%s  %ld F", condition_text(w.condition), (long)temp_f);
         lv_label_set_text(s->conditions, buf);
-        snprintf(buf, sizeof buf, "Feels %ld.%ld C  Humidity %lu%%  Wind %lu km/h", (long)(w.feels_dc / 10),
-                 labs(w.feels_dc % 10), (unsigned long)w.humidity_pct, (unsigned long)w.wind_kmh);
+        snprintf(buf, sizeof buf, "Feels %ld F  Humidity %lu%%  Wind %lu km/h", (long)feels_f,
+                 (unsigned long)w.humidity_pct, (unsigned long)w.wind_kmh);
         lv_label_set_text(s->detail, buf);
     } else {
         lv_label_set_text(s->conditions, "No forecast yet");

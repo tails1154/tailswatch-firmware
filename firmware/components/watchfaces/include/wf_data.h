@@ -49,7 +49,8 @@ typedef struct {
     int32_t steps;            // -1 unknown
     int32_t steps_goal;       // > 0
     bool weather_valid;
-    int16_t temp_c;           // current, °C
+    int16_t temp_c;           // current, °C (service compatibility)
+    int16_t temp_f;           // current, °F (watch-face presentation)
     int16_t temp_lo_c;        // today, valid with weather_range
     int16_t temp_hi_c;
     bool weather_range;       // today's low / high known

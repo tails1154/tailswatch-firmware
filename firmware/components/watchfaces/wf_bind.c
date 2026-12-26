@@ -246,6 +246,11 @@ static int clamp_ratio(int64_t num, int64_t den)
     return r > 1000 ? 1000 : (int)r;
 }
 
+static int32_t c_to_f(int32_t c)
+{
+    return (int32_t)lround((double)c * 9.0 / 5.0 + 32.0);
+}
+
 static bool time_key(int key)
 {
     return key <= K_DATE || key == K_EVENT_TIME;
@@ -306,13 +311,13 @@ bool wf_bind_value(const wf_bind_t *b, const wf_ctx_t *ctx, int32_t *out)
         *out = clamp_ratio(d->steps, d->steps_goal);
         return d->steps >= 0 && d->steps_goal > 0;
     case K_WEATHER_TEMP:
-        *out = d->temp_c;
+        *out = d->temp_f;
         return d->weather_valid;
     case K_WEATHER_LOW:
-        *out = d->temp_lo_c;
+        *out = c_to_f(d->temp_lo_c);
         return d->weather_range;
     case K_WEATHER_HIGH:
-        *out = d->temp_hi_c;
+        *out = c_to_f(d->temp_hi_c);
         return d->weather_range;
     case K_WEATHER_CONDITION:
         *out = d->weather;
@@ -394,7 +399,7 @@ bool wf_bind_text(const wf_bind_t *b, const wf_ctx_t *ctx, char *buf, size_t len
     case K_WEATHER_TEMP:
     case K_WEATHER_LOW:
     case K_WEATHER_HIGH:
-        snprintf(buf, len, "%ld\xC2\xB0", (long)v); // degree sign
+        snprintf(buf, len, "%ld\xC2\xB0" "F", (long)v); // Fahrenheit degree sign
         break;
     case K_WEATHER_CONDITION:
         snprintf(buf, len, "%s", CONDITION[v]);
