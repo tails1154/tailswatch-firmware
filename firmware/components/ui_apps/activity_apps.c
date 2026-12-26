@@ -2,6 +2,7 @@
 
 #include "activity_apps.h"
 #include "svc_activity.h"
+#include "svc_settings.h"
 #include "ui_nav.h"
 #include "ui_overlay.h"
 #include "ui_theme.h"
@@ -15,6 +16,7 @@ typedef struct {
     lv_obj_t *active;
     lv_obj_t *cadence;
     lv_obj_t *ring;
+    lv_obj_t *goal_slider;
 } activity_screen_state_t;
 
 static const screen_def_t s_activity_screen;
@@ -73,6 +75,18 @@ static void reset_confirm(bool confirmed, void *ctx)
     }
 }
 
+static void goal_released(lv_event_t *e)
+{
+    lv_obj_t *slider = lv_event_get_target_obj(e);
+    const int32_t thousands = lv_slider_get_value(slider);
+    const esp_err_t err = svc_settings_set_int(S3W_SETTING_STEP_GOAL, thousands * 1000);
+    if (err != ESP_OK) {
+        ui_toast_show("Could not save step goal", 0);
+    } else {
+        ui_toast_show("Step goal saved", 1200);
+    }
+}
+
 static void reset_clicked(lv_event_t *e)
 {
     activity_screen_state_t *s = lv_event_get_user_data(e);
@@ -98,6 +112,15 @@ static void create(ui_screen_t *screen, lv_obj_t *root, const void *args)
     lv_obj_set_style_text_color(s->steps, ui_color(UI_COLOR_TEXT), 0);
     s->goal = lv_label_create(list);
     lv_obj_set_style_text_color(s->goal, ui_color(UI_COLOR_TEXT_DIM), 0);
+
+    int32_t goal_thousands = (svc_settings_get_int(S3W_SETTING_STEP_GOAL) + 500) / 1000;
+    if (goal_thousands < 1) {
+        goal_thousands = 1;
+    } else if (goal_thousands > 100) {
+        goal_thousands = 100;
+    }
+    s->goal_slider = s3w_slider_row(list, "Daily step goal", 1, 100, goal_thousands, "k steps");
+    lv_obj_add_event_cb(s->goal_slider, goal_released, LV_EVENT_RELEASED, s);
 
     lv_obj_t *stats = s3w_card_create(list);
     lv_obj_set_width(stats, LV_PCT(100));
