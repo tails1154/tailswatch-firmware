@@ -8,12 +8,12 @@
 #include "ui_widgets.h"
 
 #define PONG_BOARD_X 22
-#define PONG_BOARD_Y 82
+#define PONG_BOARD_Y 78
 #define PONG_BOARD_W 366
-#define PONG_BOARD_H 282
-#define PONG_PADDLE_W 78
-#define PONG_PADDLE_H 14
-#define PONG_BALL 14
+#define PONG_BOARD_H 286
+#define PONG_PADDLE_W 92
+#define PONG_PADDLE_H 18
+#define PONG_BALL 18
 #define PONG_TICK_MS 33
 
 typedef struct {
@@ -233,9 +233,21 @@ static void create(ui_screen_t *screen, lv_obj_t *root, const void *args)
     lv_obj_set_style_bg_opa(s->board, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s->board, 2, 0);
     lv_obj_set_style_border_color(s->board, ui_color(0x315F9B), 0);
+    lv_obj_remove_flag(s->board, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(s->board, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s->board, board_touch, LV_EVENT_PRESSED, s);
     lv_obj_add_event_cb(s->board, board_touch, LV_EVENT_PRESSING, s);
+
+    // Court divider: separate dashes make the play field readable on the AMOLED panel.
+    for (int i = 0; i < 11; i++) {
+        lv_obj_t *dash = lv_obj_create(s->board);
+        lv_obj_remove_style_all(dash);
+        lv_obj_set_size(dash, 4, 12);
+        lv_obj_set_pos(dash, (PONG_BOARD_W - 4) / 2, 12 + i * 25);
+        lv_obj_set_style_bg_color(dash, ui_color(0x315F9B), 0);
+        lv_obj_set_style_bg_opa(dash, LV_OPA_70, 0);
+        lv_obj_remove_flag(dash, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    }
 
     s->opponent = lv_obj_create(s->board);
     s->player = lv_obj_create(s->board);
@@ -261,7 +273,7 @@ static void create(ui_screen_t *screen, lv_obj_t *root, const void *args)
     s->paused = false;
     reset_ball(s, 1);
     update_score(s);
-    set_paddle(s->player, s->player_x, PONG_BOARD_H - 34);
+    set_paddle(s->player, s->player_x, PONG_BOARD_H - PONG_PADDLE_H - 16);
     set_paddle(s->opponent, s->opponent_x, 20);
     lv_obj_set_pos(s->ball, (int32_t)s->ball_x, (int32_t)s->ball_y);
 
